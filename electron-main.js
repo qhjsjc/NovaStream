@@ -7,6 +7,19 @@ let tray;
 let isQuitting = false;
 let localServer;
 
+// Prevent multiple NovaStream processes from competing for TCP port 38472.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 ipcMain.handle('novastream:get-primary-screen', async () => {
   const display = screen.getPrimaryDisplay();
   const sources = await desktopCapturer.getSources({
@@ -87,6 +100,7 @@ function setupAutoUpdates() {
 }
 
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   app.setAppUserModelId('com.novastream.desktop');
   try {
     const { startServer } = require('./server/src/index.js');
