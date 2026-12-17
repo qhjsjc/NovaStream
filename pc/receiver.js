@@ -17,7 +17,7 @@ async function connect() {
   try {
     peer = new RTCPeerConnection(rtcConfig);
     peer.addTransceiver('video', { direction: 'recvonly' });
-    peer.ontrack = event => { video.srcObject = event.streams[0] || new MediaStream([event.track]); video.play().catch(() => status('Tap the video to start playback.')); status('Video received.'); };
+    peer.ontrack = event => { document.body.classList.add('connected'); video.srcObject = event.streams[0] || new MediaStream([event.track]); video.play().catch(() => status('Tap the video to start playback.')); status('Video received.'); };
     peer.onicecandidate = event => { if (event.candidate) signal('ice-candidate', event.candidate); };
     peer.onconnectionstatechange = () => status(`Video connection: ${peer.connectionState}`, peer.connectionState === 'failed');
     peer.oniceconnectionstatechange = () => { if (peer.iceConnectionState === 'failed') status('Connection failed. TURN relay support is required for some networks.', true); };
