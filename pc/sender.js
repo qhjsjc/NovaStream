@@ -4,6 +4,11 @@ const stopButton = document.getElementById('stop');
 const statusText = document.getElementById('status');
 const preview = document.getElementById('preview');
 const qualitySelect = document.getElementById('quality');
+const phoneAddress = document.getElementById('phone-address');
+fetch('/api/info').then(response => response.json()).then(info => {
+  const urls = (info.addresses || []).map(ip => `http://${ip}:${info.port}/pc/receiver.html`);
+  phoneAddress.textContent = urls.length ? urls.join('  |  ') : 'No local IPv4 address found. Check Wi-Fi.';
+}).catch(() => { phoneAddress.textContent = 'Could not load the phone address.'; });
 let socket = null, peer = null, stream = null, started = false, makingOffer = false;
 let pendingCandidates = [];
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], iceCandidatePoolSize: 4 };
