@@ -1,47 +1,28 @@
 # NovaStream
 
-NovaStream is a PC-to-Android screen streaming project built around WebRTC.
+NovaStream은 PC 화면을 Android 휴대폰으로 전송하는 프로젝트입니다.
 
-## First connection test (same Wi-Fi)
-1. Install Node.js 20 or newer on the Windows PC.
-2. Download the repository and open the `server` folder.
-3. Double-click `start-windows.bat`.
-4. Open the PC sender address printed in the terminal (normally `http://localhost:8080/`). Press Start sharing and select the screen.
-5. Open the printed Phone receiver address on Android Chrome. Enter the same room code and press Connect.
-6. Keep both devices on the same Wi-Fi. If Windows Firewall asks, allow Node.js on Private networks.
+## 설치 없이 사용하는 새 브라우저 버전
 
-The sender must be opened through `localhost` on the PC because browser screen capture requires a secure context. The phone uses the PC's LAN IPv4 address. If the phone cannot open the page, check Windows Firewall and confirm that the router does not isolate wireless clients.
+**새 버전은 PC에 Node.js, Python, Android Studio 또는 별도 서버 프로그램을 설치하지 않습니다.** PC의 Chrome/Edge와 Android Chrome, 인터넷 연결만 필요합니다.
 
-Manual server start:
-```sh
-cd server
-npm install
-npm run dev
-```
+1. GitHub 저장소의 **Settings → Pages**로 이동합니다.
+2. Build and deployment의 Source를 **GitHub Actions**로 설정합니다.
+3. 저장소의 **Actions** 탭에서 `Deploy NovaStream no-install web app` 작업이 완료될 때까지 기다립니다.
+4. 배포된 GitHub Pages 주소를 PC와 휴대폰에서 모두 엽니다.
+5. 휴대폰에서 **휴대폰에서 화면 받기**를 누르고, PC에서 정한 연결 코드를 입력한 뒤 **연결 대기**를 누릅니다.
+6. PC에서 **PC에서 화면 공유하기**를 열고 똑같은 연결 코드를 입력한 뒤 **화면 공유 시작**을 누릅니다.
+7. 브라우저가 표시하는 화면 선택 창에서 공유할 화면을 선택합니다.
 
-Run JavaScript syntax checks:
-```sh
-cd server
-npm run check
-```
+두 기기는 같은 Wi-Fi일 필요는 없지만 인터넷에 연결되어 있어야 합니다. PC 화면 공유는 HTTPS 페이지를 여는 PC Chrome 또는 Edge에서 실행해야 합니다.
 
-## Current prototype
-- Browser-based PC sender: captures a selected screen/window with `getDisplayMedia`.
-- Browser-based phone receiver: receives and plays the WebRTC video track.
-- WebSocket signaling: pairs one sender and one receiver in a room and forwards SDP/ICE messages.
-- STUN is configured for initial peer connectivity. TURN is not configured yet.
+### 중요한 제한
+- 이 버전은 PeerJS 공개 중계 서비스를 연결 신호 전달에 사용하고, 실제 영상은 WebRTC로 두 기기 사이에 직접 전송하도록 시도합니다. 외부 중계 서비스의 가용성에 영향을 받을 수 있습니다.
+- 일부 네트워크에서는 직접 연결이 되지 않을 수 있습니다. 현재 버전에는 별도 TURN 릴레이가 포함되어 있지 않습니다.
+- 연결 코드는 다른 사람에게 공개하지 말고, 추측하기 어려운 임의의 코드를 사용하세요. 공개 중계 서비스 기반의 시험용 버전이므로 민감한 화면을 공유하지 마세요.
+- 4K/60FPS는 요청 목표일 뿐이며 실제 화질과 프레임은 PC 브라우저, 휴대폰 디코더, 네트워크 상태에 따라 달라집니다.
+- **아직 실제 PC·휴대폰에서 연결 테스트를 완료한 것은 아닙니다.** 배포와 연결은 사용자 기기에서 확인해야 합니다.
 
-## Internet connection
-The first milestone is same-Wi-Fi connection. For internet use across different networks, deploy the server with HTTPS/WSS and configure a secured TURN service. STUN alone cannot guarantee connectivity through every router or mobile carrier. Do not expose this prototype publicly without authentication, rate limiting, and secure pairing.
+## 기존 로컬 서버 프로토타입
 
-## Quality goal
-The UI requests up to 3840x2160 at 60 FPS, but the browser and WebRTC connection may select a lower mode. Actual quality depends on the PC, browser, phone decoder, thermal limits, and network bandwidth. 4K60+ is a target, not a guarantee.
-
-## Planned work
-- [x] WebSocket signaling foundation
-- [x] Browser-based sender and receiver prototype
-- [x] Windows local-network launch helper
-- [ ] Native Windows sender and NVIDIA NVENC integration
-- [ ] Native Android app
-- [ ] TURN configuration and secure internet deployment
-- [ ] Adaptive bitrate and performance telemetry
+기존 `server/` 및 `pc/` 폴더에는 Node.js를 사용하는 로컬 서버 방식의 초기 프로토타입이 남아 있습니다. 설치 없는 사용을 원한다면 `web/` 버전을 사용하세요.
