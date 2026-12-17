@@ -198,6 +198,37 @@ async function startPairing() {
   }
 }
 
+async function tuneVideoSender(sender) {
+  if (!sender) return;
+  try {
+    const params = sender.getParameters();
+    if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+    const bitrate = Math.max(2, Math.min(80, Number(currentSettings.bitrateMbps) || 20));
+    params.encodings[0].maxBitrate = bitrate * 1000000;
+    params.encodings[0].maxFramerate = Number(currentSettings.fps) || 60;
+    params.encodings[0].priority = 'high';
+    params.encodings[0].networkPriority = 'high';
+    params.degradationPreference = 'maintain-framerate';
+    await sender.setParameters(params);
+    setText('saveStatus', 'GPU 인코딩용 전송 최적화 설정 적용 · 최대 ' + bitrate + ' Mbps');
+  } catch (error) {
+    console.warn('[NovaStream] sender tuning not fully supported:', error);
+  }
+}
+
+function preferEfficientCodec(transceiver) {
+  try {
+    const caps = RTCRtpSender.getCapabilities?.('video');
+    if (!caps?.codecs || !transceiver?.setCodecPreferences) return;
+    const h264 = caps.codecs.filter(codec => codec.mimeType.toLowerCase() === 'video/h264');
+    const rest = caps.codecs.filter(codec => codec.mimeType.toLowerCase() !== 'video/h264' && codec.mimeType.toLowerCase() !== 'video/rtx');
+    const rtx = caps.codecs.filter(codec => codec.mimeType.toLowerCase() === 'video/rtx');
+    if (h264.length) transceiver.setCodecPreferences([...h264, ...rest, ...rtx]);
+  } catch (error) {
+    console.warn('[NovaStream] codec preference unavailable:', error);
+  }
+}
+
 async function startScreenSharing() {
   if (!pairingActive || !peer) {
     setStatus('먼저 페어링 모드를 시작하세요.', true);
@@ -251,7 +282,9 @@ async function startScreenSharing() {
       }
       setStatus('화면 공유가 종료되었습니다.');
     });
-    stream.getTracks().forEach((track) => peer.addTrack(track, stream));
+    const videoTransceiver = peer.addTransceiver(videoTrack, { direction: 'sendonly', streams: [stream] });
+    preferEfficientCodec(videoTransceiver);
+    await tuneVideoSender(videoTransceiver.sender);
     $('share').disabled = true;
     setStatus(remoteJoined ? '화면 준비 완료 · 연결 협상 중…' : '화면 준비 완료 · 태블릿 연결을 기다리는 중');
     await maybeCreateOffer();
