@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NovaStream Receiver</title><link rel="stylesheet" href="/pc/style.css"></head>
+<body><main class="shell"><header><div class="eyebrow">NOVASTREAM · ANDROID / WEB</div><h1>Stream Receiver</h1><p>Open this page on Android Chrome and enter the same room code as the PC sender.</p></header>
+<section class="panel"><label for="room">Pairing room code</label><div class="inline"><input id="room" value="NOVA2026" maxlength="64" autocomplete="off"><button id="connect" class="primary">Connect</button><button id="disconnect" disabled>Disconnect</button></div><p id="status" class="status">Not connected</p></section>
+<section class="panel"><video id="screen" autoplay playsinline controls></video><p class="hint">For internet use, host this page over HTTPS so the connection can use WSS.</p></section>
+<footer>Development preview · Keep the room code private.</footer></main><script src="/pc/receiver.js"></script></body></html>
