@@ -12,6 +12,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.*;
 import android.content.*;
+import android.net.Uri;
 import java.net.*;
 import java.io.*;
 import java.util.concurrent.*;
@@ -218,7 +219,7 @@ public class MainActivity extends Activity {
                 try {
                     c=(HttpURLConnection)new URL("http://"+ip+":38472/api/pairing").openConnection();
                     c.setConnectTimeout(1800); c.setReadTimeout(1800);
-                    if(c.getResponseCode()==200) { JSONObject data=new JSONObject(new String(c.getInputStream().readAllBytes(), "UTF-8")); if(data.optBoolean("active")) code=data.optString("code",null); }
+                    if(c.getResponseCode()==200) { StringBuilder body=new StringBuilder(); try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) { String line; while((line=reader.readLine())!=null) body.append(line); } JSONObject data=new JSONObject(body.toString()); if(data.optBoolean("active")) code=data.optString("code",null); }
                 } catch(Exception e) { error=e.getMessage(); }
                 finally { if(c!=null)c.disconnect(); }
                 if(code==null) try { Thread.sleep(1000); } catch(InterruptedException e) { Thread.currentThread().interrupt(); break; }
