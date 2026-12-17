@@ -31,7 +31,6 @@ while ($null -ne ($line = [Console]::ReadLine())) {
   } catch { }
 }`;
   mouseWorker = spawn('powershell.exe', ['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',script], { windowsHide: true, stdio: ['pipe','ignore','ignore'] });
-  mouseWorker.stdin.write(script + '\n');
   mouseWorker.on('exit', () => { mouseWorker = null; });
 }
 
