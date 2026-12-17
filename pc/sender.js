@@ -66,6 +66,7 @@ async function saveSettings() {
 }
 
 function updatePairTimer() {
+  if (pairExpiry > Date.now() + 86400000) { setText('pairTimer', '상시 연결 대기 중'); return; }
   const left = Math.max(0, Math.ceil((pairExpiry - Date.now()) / 1000));
   setText('pairTimer', left ? ('자동 검색 가능 · ' + left + '초 남음') : '휴대폰 앱에서 자동 검색');
   if (!left && pairExpiry) {
@@ -137,8 +138,9 @@ async function startPairing() {
         setStatus('페어링 활성화 · 태블릿 연결 대기 중');
       } else if (message.type === 'peer-joined') {
         remoteJoined = true;
-        setStatus(stream ? '태블릿 연결됨 · 연결 협상 중…' : '태블릿 연결됨 · 화면 공유 시작을 눌러주세요.');
-        await maybeCreateOffer();
+        setStatus(stream ? '태블릿 연결됨 · 영상 연결 중…' : '태블릿 연결됨 · 바탕화면 자동 공유를 시작합니다…');
+        if (!stream) await startScreenSharing();
+        else await maybeCreateOffer();
       } else if (message.type === 'answer' && message.data && peer) {
         try {
           await peer.setRemoteDescription(message.data);
@@ -191,15 +193,31 @@ async function startScreenSharing() {
   try {
     const height = Number(currentSettings.resolution || 1080);
     const fps = Number(currentSettings.fps || 60);
-    setStatus('Windows 화면 선택 창을 기다리는 중…');
-    stream = await navigator.mediaDevices.getDisplayMedia({
-      video: {
-        width: { ideal: Math.round(height * 16 / 9) },
-        height: { ideal: height },
-        frameRate: { ideal: fps, max: fps }
-      },
-      audio: false
-    });
+    setStatus('PC 기본 바탕화면을 자동으로 가져오는 중…');
+    if (window.novaCapture?.getPrimaryScreen) {
+      const source = await window.novaCapture.getPrimaryScreen();
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          mandatory: {
+            chromeMediaSource: 'desktop',
+            chromeMediaSourceId: source.id,
+            maxWidth: Math.round(height * 16 / 9),
+            maxHeight: height,
+            maxFrameRate: fps
+          }
+        }
+      });
+    } else {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          width: { ideal: Math.round(height * 16 / 9) },
+          height: { ideal: height },
+          frameRate: { ideal: fps, max: fps }
+        },
+        audio: false
+      });
+    }
     const videoTrack = stream.getVideoTracks()[0];
     if (!videoTrack) throw new Error('선택한 화면에서 영상 트랙을 가져오지 못했습니다.');
     videoTrack.addEventListener('ended', () => {
@@ -304,4 +322,4 @@ window.addEventListener('beforeunload', () => {
   if (peer) peer.close();
 });
 
-loadSettings();
+loadSettings().finally(() => startPairing().catch((error) => showStartupError(error.message || String(error))));
