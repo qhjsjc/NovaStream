@@ -157,6 +157,8 @@ async function startPairing() {
         } catch (error) {
           console.warn('[NovaStream] ICE candidate error', error);
         }
+      } else if (message.type === 'mouse-input' && message.data) {
+        window.novaCapture?.sendMouseInput?.(message.data);
       } else if (message.type === 'peer-left') {
         remoteJoined = false;
         setStatus('태블릿 연결이 끊겼습니다. 페어링은 계속 대기합니다.');
