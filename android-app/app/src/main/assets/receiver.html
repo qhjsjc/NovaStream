@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080d19"><title>NovaStream</title><link rel="stylesheet" href="style.css"></head>
+<body class="mobile-page"><main class="shell">
+<header><div class="eyebrow">NOVASTREAM · ANDROID</div><h1>NovaStream</h1><p>PC 화면을 태블릿 전체 화면으로 연결하고 손가락으로 직접 조작하세요.</p></header>
+<section class="panel connect-panel" id="connectPanel">
+<div class="device-found" id="deviceFound">PC 자동 검색 중…</div>
+<label for="serverAddress">PC 주소</label><input id="serverAddress" value="" placeholder="예: 192.168.0.10:38472" autocomplete="off">
+<label for="room">연결 코드</label><input id="room" value="" maxlength="64" autocomplete="off" placeholder="PC 연결 코드">
+<button id="connect" class="primary">PC 연결</button><button id="disconnect" disabled>연결 해제</button>
+<p id="status" class="status">같은 Wi-Fi에 연결하면 PC를 자동으로 찾습니다.</p>
+</section>
+<section class="display-surface" id="displaySurface"><video id="screen" autoplay playsinline></video><div id="remoteCursor" aria-hidden="true"></div><div class="display-hint" id="displayHint">연결하면 이 화면에서 PC를 직접 조작할 수 있습니다.</div></section>
+<div class="remote-tools"><button id="keyboardToggle" type="button">키보드 열기</button><form id="remoteKeyboard" class="remote-keyboard" hidden><input id="remoteText" type="text" autocomplete="off" placeholder="PC에 입력할 내용" maxlength="2000"><button id="sendText" type="button" class="primary">보내기</button></form></div>
+<footer>한 손가락 이동 · 두 손가락 탭 클릭 · 두 손가락 스크롤 · 빠른 두 번 터치 우클릭</footer>
+</main><script src="receiver.js"></script></body></html>
