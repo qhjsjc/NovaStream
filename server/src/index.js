@@ -8,11 +8,33 @@ const { WebSocketServer, WebSocket } = require('ws');
 const PORT = Number(process.env.PORT || 38472);
 const HOST = process.env.HOST || '0.0.0.0';
 const rooms = new Map();
+let pairingCode = null;
+let pairingExpiresAt = 0;
 const webRoot = path.resolve(__dirname, '../../');
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
+  if (pathname === '/api/pairing' && req.method === 'GET') {
+    const active = Boolean(pairingCode && Date.now() < pairingExpiresAt);
+    if (!active) { pairingCode = null; pairingExpiresAt = 0; }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ active, code: active ? pairingCode : null, expiresAt: active ? pairingExpiresAt : null }));
+    return;
+  }
+  if (pathname === '/api/pairing' && req.method === 'POST') {
+    const action = new URL(req.url, 'http://localhost').searchParams.get('action');
+    if (action === 'start') {
+      pairingCode = String(Math.floor(100000 + Math.random() * 900000));
+      pairingExpiresAt = Date.now() + 120000;
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ active: true, code: pairingCode, expiresAt: pairingExpiresAt }));
+    } else {
+      pairingCode = null; pairingExpiresAt = 0;
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ active: false }));
+    }
+    return;
+  }
   if (pathname === '/api/info') {
     const interfaces = os.networkInterfaces();
     const addresses = [];
