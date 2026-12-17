@@ -31,7 +31,7 @@ jobs:
         run: npm install
 
       - name: Validate JavaScript sources
-        run: node --check electron-main.js && node --check server/src/index.js && node --check pc/sender.js && node --check pc/receiver.js
+        run: node --check electron-main.js && node --check preload.js && node --check server/src/index.js && node --check pc/sender.js && node --check pc/receiver.js
 
       - name: Build Windows installer
         run: npm run dist
