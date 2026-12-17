@@ -13,7 +13,7 @@ function signal(type, data) { if (socket && socket.readyState === WebSocket.OPEN
 async function connect() {
   if (connected) return;
   const roomId = roomInput.value.trim();
-  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(roomId)) { status('Room code must be 4–64 letters, numbers, _ or -.', true); return; }
+  if (!/^[a-fA-F0-9]{48}$/.test(roomId)) { status('Room code must be 4–64 letters, numbers, _ or -.', true); return; }
   try {
     peer = new RTCPeerConnection(rtcConfig);
     peer.addTransceiver('video', { direction: 'recvonly' });
@@ -25,7 +25,7 @@ async function connect() {
     socket.onopen = () => { socket.send(JSON.stringify({ type: 'join', roomId, role: 'receiver' })); status('Server connected. Waiting for the PC…'); };
     socket.onmessage = async event => {
       const message = JSON.parse(event.data);
-      if (message.type === 'joined') status('Room joined. Start sharing on the PC.');
+      if (message.type === 'joined') status('PC와 연결됨 · 바탕화면 수신을 기다리는 중…');
       if (message.type === 'offer' && message.data) {
         try {
           await peer.setRemoteDescription(message.data);
