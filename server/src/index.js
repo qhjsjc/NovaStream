@@ -5,7 +5,7 @@ const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 
-const PORT = Number(process.env.PORT || 8080);
+const PORT = Number(process.env.PORT || 38472);
 const HOST = process.env.HOST || '0.0.0.0';
 const rooms = new Map();
 const webRoot = path.resolve(__dirname, '../../');
