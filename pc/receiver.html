@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0b1020"><title>NovaStream Receiver</title><link rel="stylesheet" href="/pc/style.css"></head>
-<body class="mobile-page"><main class="shell"><header><div class="eyebrow">NOVASTREAM · MOBILE</div><h1>Phone Receiver</h1><p>Connect your Android phone to the PC stream. Both devices should be on the same Wi-Fi for this first test.</p></header>
-<section class="panel"><label for="room">Pairing room code</label><div class="inline"><input id="room" value="NOVA2026" maxlength="64" autocomplete="off"><button id="connect" class="primary">Connect</button><button id="disconnect" disabled>Stop</button></div><p id="status" class="status">Not connected</p></section>
-<section class="panel video-panel"><div class="video-toolbar"><h2>Live screen</h2><button id="fullscreen" type="button">Full screen</button></div><video id="screen" autoplay playsinline controls></video><p class="hint">If playback does not start automatically, tap the video once.</p></section>
-<footer>Local-network prototype · Keep your room code private.</footer></main><script src="/pc/receiver.js"></script></body></html>
+<body class="mobile-page"><main class="shell"><header><div class="eyebrow">NOVASTREAM · MOBILE</div><h1>NovaStream 보조 화면</h1><p>확장 디스플레이 연결 중</p></header>
+<section class="panel connect-panel"><label for="room">연결 코드</label><div class="inline"><input id="room" value="" maxlength="64" autocomplete="off"><button id="connect" class="primary">연결</button><button id="disconnect" disabled>연결 해제</button></div><p id="status" class="status">PC 연결을 기다리는 중</p></section>
+<section class="display-surface"><video id="screen" autoplay playsinline></video></section>
+</main><script src="/pc/receiver.js"></script></body></html>
