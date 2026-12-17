@@ -5,3 +5,10 @@
 #remoteCursor:before{content:'';position:absolute;left:0;top:0;width:0;height:0;border-top:0 solid transparent;border-bottom:19px solid transparent;border-left:13px solid #fff;transform:rotate(-18deg);}
 #remoteCursor:after{content:'';position:absolute;left:8px;top:13px;width:5px;height:11px;background:#fff;transform:rotate(-25deg);border-radius:2px;}
 .mobile-page.connected #remoteCursor{display:block}
+/* Mobile remote-control keyboard */
+.remote-tools{display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0b1020;border-top:1px solid rgba(255,255,255,.1)}
+.remote-tools>button{align-self:flex-end;min-height:40px;padding:8px 16px;border:1px solid #52617c;border-radius:10px;background:#1a2943;color:#fff;font-weight:600}
+.remote-keyboard{display:flex;gap:8px;width:100%}
+.remote-keyboard[hidden]{display:none}
+.remote-keyboard input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid #52617c;border-radius:10px;background:#101a2d;color:#fff;font-size:16px}
+.remote-keyboard button{min-width:72px}
