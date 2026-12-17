@@ -89,13 +89,13 @@ function setupAutoUpdates() {
 }
 
 app.whenReady().then(async () => {
-  setupAutoUpdates();
   app.setAppUserModelId('com.novastream.desktop');
   try {
     const { startServer } = require('./server/src/index.js');
     const localServer = await startServer(0, '0.0.0.0');
     const port = localServer.address().port;
     createWindow(port);
+    setupAutoUpdates();
   } catch (error) {
     dialog.showErrorBox('NovaStream 실행 오류', error.message);
     app.quit();
