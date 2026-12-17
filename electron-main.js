@@ -11,7 +11,8 @@ let mouseWorker = null;
 
 function startMouseWorker() {
   if (process.platform !== 'win32' || mouseWorker) return;
-  const script = String.raw`Add-Type -TypeDefinition @'
+  const script = String.raw`Add-Type -AssemblyName System.Windows.Forms
+Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class NovaMouse {
@@ -27,12 +28,19 @@ while ($null -ne ($line = [Console]::ReadLine())) {
       'left-click' { [NovaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); [NovaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero) }
       'right-click' { [NovaMouse]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); [NovaMouse]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero) }
       'scroll' { if ($v.delta -ne 0) { [NovaMouse]::mouse_event(0x0800,0,0,[int]$v.delta,[UIntPtr]::Zero) } }
+      'text' { if ($v.text) { $safe = [string]$v.text; $safe = $safe.Replace('{','{{}').Replace('}','{}}').Replace('+','{+}').Replace('^','{^}').Replace('%','{%}').Replace('~','{~}').Replace('(','{(}').Replace(')','{)}').Replace('[','{[}').Replace(']','{]}'); [System.Windows.Forms.SendKeys]::SendWait($safe) } }
     }
   } catch { }
 }`;
   mouseWorker = spawn('powershell.exe', ['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',script], { windowsHide: true, stdio: ['pipe','ignore','ignore'] });
   mouseWorker.on('exit', () => { mouseWorker = null; });
 }
+
+ipcMain.on('novastream:text-input', (_event, value) => {
+  if (!mouseWorker || typeof value !== 'string') return;
+  const command = { action: 'text', text: value.slice(0, 2000) };
+  if (mouseWorker.stdin.writable) mouseWorker.stdin.write(JSON.stringify(command) + '\n');
+});
 
 ipcMain.on('novastream:mouse-input', (_event, input) => {
   if (!mouseWorker || !input || typeof input !== 'object') return;
