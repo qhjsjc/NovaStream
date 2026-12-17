@@ -55,7 +55,7 @@ function disconnect() {
 }
 connectButton.addEventListener('click', connect);
 disconnectButton.addEventListener('click', disconnect);
-fullscreenButton.addEventListener('click', async () => { try { if (video.requestFullscreen) await video.requestFullscreen(); else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); } catch (error) { status(`Full screen unavailable: ${error.message}`, true); } });
+if (fullscreenButton) fullscreenButton.addEventListener('click', async () => { try { if (video.requestFullscreen) await video.requestFullscreen(); else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); } catch (error) { status(`Full screen unavailable: ${error.message}`, true); } });
 window.addEventListener('beforeunload', disconnect);
 
 // Full-screen remote mouse: no visible touchpad panel.
