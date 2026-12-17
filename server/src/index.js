@@ -70,4 +70,29 @@ wss.on('connection', (ws) => {
   ws.on('error', () => removeClient(ws));
 });
 
-server.listen(PORT, HOST, () => console.log(`NovaStream server listening on http://${HOST}:${PORT}`));
+function startServer(port = PORT, host = HOST) {
+  return new Promise((resolve, reject) => {
+    const onError = (error) => {
+      server.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      const address = server.address();
+      console.log(`NovaStream server listening on http://${host}:${address.port}`);
+      resolve(server);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, host);
+  });
+}
+
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error('NovaStream server failed to start:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { startServer, server };
