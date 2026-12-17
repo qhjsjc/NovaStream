@@ -4,6 +4,8 @@ const disconnectButton = document.getElementById('disconnect');
 const fullscreenButton = document.getElementById('fullscreen');
 const statusText = document.getElementById('status');
 const video = document.getElementById('screen');
+const detectedCode = new URLSearchParams(location.search).get('room');
+if (detectedCode) roomInput.value = detectedCode;
 let socket = null, peer = null, connected = false, pendingCandidates = [];
 const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], iceCandidatePoolSize: 4 };
 function status(message, bad = false) { statusText.textContent = message; statusText.className = bad ? 'status error' : 'status'; }
