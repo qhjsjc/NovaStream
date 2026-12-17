@@ -1,27 +1,6 @@
 const { app, BrowserWindow, desktopCapturer, dialog, session } = require('electron');
-const http = require('node:http');
 
 let mainWindow;
-
-function waitForServer() {
-  return new Promise((resolve, reject) => {
-    const startedAt = Date.now();
-    const check = () => {
-      const req = http.get('http://127.0.0.1:8080/health', (res) => {
-        res.resume();
-        if (res.statusCode === 200) resolve();
-        else retry();
-      });
-      req.on('error', retry);
-      req.setTimeout(700, () => req.destroy());
-      function retry() {
-        if (Date.now() - startedAt > 15000) reject(new Error('NovaStream local server did not start.'));
-        else setTimeout(check, 250);
-      }
-    };
-    check();
-  });
-}
 
 async function chooseCaptureSource() {
   const sources = await desktopCapturer.getSources({
@@ -48,7 +27,7 @@ async function chooseCaptureSource() {
   return sources[result.response];
 }
 
-function createWindow() {
+function createWindow(port) {
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -64,7 +43,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadURL('http://127.0.0.1:8080/');
+  mainWindow.loadURL(`http://127.0.0.1:${port}/`);
 
   session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
     try {
@@ -83,9 +62,10 @@ function createWindow() {
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.novastream.desktop');
   try {
-    require('./server/src/index.js');
-    await waitForServer();
-    createWindow();
+    const { startServer } = require('./server/src/index.js');
+    const localServer = await startServer(0, '0.0.0.0');
+    const port = localServer.address().port;
+    createWindow(port);
   } catch (error) {
     dialog.showErrorBox('NovaStream 실행 오류', error.message);
     app.quit();
