@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const settingsFields = ['pcName', 'resolution', 'fps', 'bitrateMbps', 'quality'];
+const settingsFields = ['pcName', 'targetDisplayId', 'resolution', 'fps', 'bitrateMbps', 'quality'];
 
 let currentSettings = {
   pcName: '', resolution: 1080, fps: 60, bitrateMbps: 12, quality: 'balanced'
@@ -32,8 +32,26 @@ function setStatus(message, bad = false) {
   element.className = bad ? 'status error' : 'status';
 }
 
+async function loadDisplayOptions() {
+  const select = $('targetDisplayId');
+  if (!select) return;
+  select.innerHTML = '<option value="primary">기본 모니터</option>';
+  try {
+    const displays = await window.novaCapture?.getScreenList?.() || [];
+    for (const display of displays) {
+      const option = document.createElement('option');
+      option.value = display.id;
+      option.textContent = `${display.label}${display.isPrimary ? ' · 기본' : ''} (${display.width}×${display.height})`;
+      select.appendChild(option);
+    }
+  } catch (error) {
+    console.warn('[NovaStream] display enumeration failed:', error);
+  }
+}
+
 async function loadSettings() {
   try {
+    await loadDisplayOptions();
     const response = await fetch('/api/settings', { cache: 'no-store' });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     currentSettings = await response.json();
@@ -197,7 +215,9 @@ async function startScreenSharing() {
     const fps = Number(currentSettings.fps || 60);
     setStatus('PC 기본 바탕화면을 자동으로 가져오는 중…');
     if (window.novaCapture?.getPrimaryScreen) {
-      const source = await window.novaCapture.getPrimaryScreen();
+      const source = window.novaCapture.getScreenSource
+        ? await window.novaCapture.getScreenSource(currentSettings.targetDisplayId || 'primary')
+        : await window.novaCapture.getPrimaryScreen();
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
