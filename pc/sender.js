@@ -175,7 +175,7 @@ async function startPairing() {
         } catch (error) {
           console.warn('[NovaStream] ICE candidate error', error);
         }
-      } else if (message.type === 'mouse-input' && message.data) {
+      } else if (message.type === 'remote-settings' && message.data) {\n        await applyRemoteSettings(message.data);\n      } else if (message.type === 'mouse-input' && message.data) {
         window.novaCapture?.sendMouseInput?.(message.data);
       } else if (message.type === 'remote-text' && typeof message.data === 'string') {
         window.novaCapture?.sendTextInput?.(message.data);
@@ -227,6 +227,30 @@ function preferEfficientCodec(transceiver) {
   } catch (error) {
     console.warn('[NovaStream] codec preference unavailable:', error);
   }
+}
+
+
+async function applyRemoteSettings(input) {
+  const resolution=[720,1080,1440,2160].includes(Number(input.resolution))?Number(input.resolution):currentSettings.resolution;
+  const fps=[30,60].includes(Number(input.fps))?Number(input.fps):currentSettings.fps;
+  const bitrateMbps=Math.max(2,Math.min(80,Number(input.bitrateMbps)||currentSettings.bitrateMbps));
+  const next={...currentSettings,resolution,fps,bitrateMbps};
+  try {
+    const response=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(next)});
+    const result=await response.json();
+    if(!response.ok||!result.ok)throw new Error(result.error||'설정 저장 실패');
+    currentSettings=result.settings;
+    if(stream){
+      const track=stream.getVideoTracks()[0];
+      if(track) await track.applyConstraints({width:{ideal:Math.round(resolution*16/9)},height:{ideal:resolution},frameRate:{ideal:fps,max:fps}});
+    }
+    if(peer){
+      const videoSender=peer.getSenders().find(s=>s.track?.kind==='video');
+      if(videoSender) await tuneVideoSender(videoSender);
+    }
+    setStatus('태블릿 설정 적용 완료 · '+resolution+'p / '+fps+'FPS / '+bitrateMbps+'Mbps');
+    setText('saveStatus','태블릿에서 변경한 스트리밍 설정을 적용했습니다.');
+  }catch(error){setStatus('태블릿 설정 적용 실패: '+error.message,true);}
 }
 
 async function startScreenSharing() {
