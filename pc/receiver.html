@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NovaStream Receiver</title><link rel="stylesheet" href="/pc/style.css"></head>
-<body><main class="shell"><header><div class="eyebrow">NOVASTREAM · ANDROID / WEB</div><h1>Stream Receiver</h1><p>Open this page on Android Chrome and enter the same room code as the PC sender.</p></header>
-<section class="panel"><label for="room">Pairing room code</label><div class="inline"><input id="room" value="NOVA2026" maxlength="64" autocomplete="off"><button id="connect" class="primary">Connect</button><button id="disconnect" disabled>Disconnect</button></div><p id="status" class="status">Not connected</p></section>
-<section class="panel"><video id="screen" autoplay playsinline controls></video><p class="hint">For internet use, host this page over HTTPS so the connection can use WSS.</p></section>
-<footer>Development preview · Keep the room code private.</footer></main><script src="/pc/receiver.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0b1020"><title>NovaStream Receiver</title><link rel="stylesheet" href="/pc/style.css"></head>
+<body class="mobile-page"><main class="shell"><header><div class="eyebrow">NOVASTREAM · MOBILE</div><h1>Phone Receiver</h1><p>Connect your Android phone to the PC stream. Both devices should be on the same Wi-Fi for this first test.</p></header>
+<section class="panel"><label for="room">Pairing room code</label><div class="inline"><input id="room" value="NOVA2026" maxlength="64" autocomplete="off"><button id="connect" class="primary">Connect</button><button id="disconnect" disabled>Stop</button></div><p id="status" class="status">Not connected</p></section>
+<section class="panel video-panel"><div class="video-toolbar"><h2>Live screen</h2><button id="fullscreen" type="button">Full screen</button></div><video id="screen" autoplay playsinline controls></video><p class="hint">If playback does not start automatically, tap the video once.</p></section>
+<footer>Local-network prototype · Keep your room code private.</footer></main><script src="/pc/receiver.js"></script></body></html>
