@@ -1,11 +1,56 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
 let tray;
 let isQuitting = false;
 let localServer;
+let mouseWorker = null;
+
+function startMouseWorker() {
+  if (process.platform !== 'win32' || mouseWorker) return;
+  const script = String.raw`Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NovaMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, int data, UIntPtr extra);
+}
+'@
+while ($null -ne ($line = [Console]::ReadLine())) {
+  try {
+    $v = $line | ConvertFrom-Json
+    switch ($v.action) {
+      'move' { [NovaMouse]::SetCursorPos([int]($v.x * ($v.width - 1)), [int]($v.y * ($v.height - 1))) | Out-Null }
+      'left-click' { [NovaMouse]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero); [NovaMouse]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero) }
+      'right-click' { [NovaMouse]::mouse_event(0x0008,0,0,0,[UIntPtr]::Zero); [NovaMouse]::mouse_event(0x0010,0,0,0,[UIntPtr]::Zero) }
+      'scroll' { if ($v.delta -ne 0) { [NovaMouse]::mouse_event(0x0800,0,0,[int]$v.delta,[UIntPtr]::Zero) } }
+    }
+  } catch { }
+}`;
+  mouseWorker = spawn('powershell.exe', ['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command','-'], { windowsHide: true, stdio: ['pipe','ignore','ignore'] });
+  mouseWorker.stdin.write(script + '\n');
+  mouseWorker.on('exit', () => { mouseWorker = null; });
+}
+
+ipcMain.on('novastream:mouse-input', (_event, input) => {
+  if (!mouseWorker || !input || typeof input !== 'object') return;
+  const display = screen.getPrimaryDisplay();
+  const b = display.bounds;
+  const action = ['move','left-click','right-click','scroll'].includes(input.action) ? input.action : null;
+  if (!action) return;
+  const command = {
+    action,
+    x: Math.max(0, Math.min(1, Number(input.x) || 0)),
+    y: Math.max(0, Math.min(1, Number(input.y) || 0)),
+    width: b.width,
+    height: b.height,
+    delta: Math.max(-1200, Math.min(1200, Number(input.delta) || 0))
+  };
+  if (mouseWorker.stdin.writable) mouseWorker.stdin.write(JSON.stringify(command) + '\n');
+});
 
 // Prevent multiple NovaStream processes from competing for TCP port 38472.
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -102,6 +147,7 @@ function setupAutoUpdates() {
 app.whenReady().then(async () => {
   if (!gotSingleInstanceLock) return;
   app.setAppUserModelId('com.novastream.desktop');
+  startMouseWorker();
   try {
     const { startServer } = require('./server/src/index.js');
     localServer = await startServer(38472, '0.0.0.0');
