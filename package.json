@@ -1,6 +1,6 @@
 {
   "name": "novastream-desktop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "NovaStream Windows desktop screen streaming app",
   "main": "electron-main.js",
