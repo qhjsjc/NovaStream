@@ -32,8 +32,9 @@ function broadcasts(){
 function stopBeacon(){if(beaconTimer)clearInterval(beaconTimer);beaconTimer=null;}
 function beacon(){
  if(!pairingCode||Date.now()>=pairingExpiresAt){pairingCode=null;pairingExpiresAt=0;stopBeacon();return;}
- const addresses=[];for(const entries of Object.values(os.networkInterfaces()))for(const n of entries||[])if(n.family==='IPv4'&&!n.internal)addresses.push(n.address);
- const packet=Buffer.from(JSON.stringify({service:'novastream',version:1,name:settings.pcName,port:server.address()?.port||PORT,ip:addresses[0]||'',code:pairingCode,expiresAt:pairingExpiresAt}));
+ const interfaces=[];for(const entries of Object.values(os.networkInterfaces()))for(const n of entries||[])if(n.family==='IPv4'&&!n.internal)interfaces.push({ip:n.address,mac:n.mac});
+ const primary=interfaces[0]||{};
+ const packet=Buffer.from(JSON.stringify({service:'novastream',version:1,name:settings.pcName,port:server.address()?.port||PORT,ip:primary.ip||'',mac:primary.mac||'',code:pairingCode,expiresAt:pairingExpiresAt}));
  for(const address of broadcasts())discovery.send(packet,DISCOVERY_PORT,address,()=>{});
 }
 function startPairing(){pairingCode=String(Math.floor(100000+Math.random()*900000));pairingExpiresAt=Date.now()+120000;stopBeacon();beacon();beaconTimer=setInterval(beacon,1500);return{active:true,code:pairingCode,expiresAt:pairingExpiresAt};}
