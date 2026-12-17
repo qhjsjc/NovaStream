@@ -58,7 +58,8 @@ disconnectButton.addEventListener('click', disconnect);
 if (fullscreenButton) fullscreenButton.addEventListener('click', async () => { try { if (video.requestFullscreen) await video.requestFullscreen(); else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); } catch (error) { status(`Full screen unavailable: ${error.message}`, true); } });
 window.addEventListener('beforeunload', disconnect);
 
-// Full-screen remote mouse: no visible touchpad panel.
+// Full-screen remote mouse: the entire display is the input surface.
+// Keep the pointer mapped to the actual video image (not letterboxed black bars).
 const surface = document.querySelector('.display-surface');
 const cursor = document.getElementById('remoteCursor');
 let cursorX = 0.5, cursorY = 0.5, gesture = null, lastTap = null;
@@ -67,53 +68,85 @@ function sendMouseInput(data) {
     socket.send(JSON.stringify({ type: 'mouse-input', data }));
   }
 }
+function videoRect() {
+  if (!surface || !video) return null;
+  const bounds = surface.getBoundingClientRect();
+  const vw = video.videoWidth || bounds.width;
+  const vh = video.videoHeight || bounds.height;
+  const scale = Math.min(bounds.width / vw, bounds.height / vh);
+  const width = vw * scale, height = vh * scale;
+  return {
+    left: (bounds.width - width) / 2,
+    top: (bounds.height - height) / 2,
+    width,
+    height
+  };
+}
 function paintCursor() {
   if (!surface || !cursor) return;
-  const r = surface.getBoundingClientRect();
-  cursor.style.left = (cursorX * r.width) + 'px';
-  cursor.style.top = (cursorY * r.height) + 'px';
+  const rect = videoRect();
+  if (!rect) return;
+  cursor.style.left = (rect.left + cursorX * rect.width) + 'px';
+  cursor.style.top = (rect.top + cursorY * rect.height) + 'px';
 }
 function centroid(touches) {
   let x = 0, y = 0;
   for (const t of touches) { x += t.clientX; y += t.clientY; }
   return { x: x / touches.length, y: y / touches.length };
 }
+function beginGesture(event) {
+  const count = event.touches.length;
+  if (!count) return;
+  const center = centroid(event.touches);
+  gesture = {
+    count, x: center.x, y: center.y, moved: false,
+    started: Date.now(), tapX: center.x, tapY: center.y
+  };
+}
 if (surface) {
   surface.addEventListener('touchstart', event => {
     event.preventDefault();
-    const count = event.touches.length;
-    const center = centroid(event.touches);
-    gesture = { count, x: center.x, y: center.y, moved: false, started: Date.now(), tapX: center.x, tapY: center.y };
+    beginGesture(event);
   }, { passive: false });
+
   surface.addEventListener('touchmove', event => {
     event.preventDefault();
-    if (!gesture) return;
+    if (!gesture || !event.touches.length) return;
     const count = event.touches.length;
     const center = centroid(event.touches);
     if (count !== gesture.count) {
-      gesture = { count, x: center.x, y: center.y, moved: false, started: Date.now(), tapX: center.x, tapY: center.y };
+      beginGesture(event);
       return;
     }
-    const dx = center.x - gesture.x, dy = center.y - gesture.y;
-    if (Math.abs(dx) + Math.abs(dy) > 2) gesture.moved = true;
+    const dx = center.x - gesture.x;
+    const dy = center.y - gesture.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) gesture.moved = true;
+
     if (count === 1) {
-      const rect = surface.getBoundingClientRect();
-      cursorX = Math.max(0, Math.min(1, cursorX + dx / Math.max(1, rect.width) * 1.45));
-      cursorY = Math.max(0, Math.min(1, cursorY + dy / Math.max(1, rect.height) * 1.45));
-      paintCursor();
-      sendMouseInput({ action: 'move', x: cursorX, y: cursorY });
+      const rect = videoRect();
+      if (rect) {
+        cursorX = Math.max(0, Math.min(1, cursorX + dx / Math.max(1, rect.width) * 1.35));
+        cursorY = Math.max(0, Math.min(1, cursorY + dy / Math.max(1, rect.height) * 1.35));
+        paintCursor();
+        sendMouseInput({ action: 'move', x: cursorX, y: cursorY });
+      }
     } else if (count >= 2 && Math.abs(dy) > 1) {
       sendMouseInput({ action: 'scroll', delta: Math.round(-dy * 4) });
     }
-    gesture.x = center.x; gesture.y = center.y;
+    gesture.x = center.x;
+    gesture.y = center.y;
   }, { passive: false });
+
   surface.addEventListener('touchend', event => {
     event.preventDefault();
     if (!gesture || event.touches.length) return;
     const finished = gesture;
     gesture = null;
     if (finished.moved || Date.now() - finished.started > 450) return;
+
+    // Two-finger tap = left click. Double one-finger tap = right click.
     if (finished.count >= 2) {
+      lastTap = null;
       sendMouseInput({ action: 'left-click', x: cursorX, y: cursorY });
       return;
     }
@@ -126,5 +159,8 @@ if (surface) {
       lastTap = { time: now, x: finished.tapX, y: finished.tapY };
     }
   }, { passive: false });
+
   surface.addEventListener('touchcancel', () => { gesture = null; }, { passive: true });
+  window.addEventListener('resize', paintCursor);
+  video.addEventListener('loadedmetadata', paintCursor);
 }
