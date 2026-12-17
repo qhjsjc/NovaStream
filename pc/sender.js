@@ -185,7 +185,7 @@ async function startScreenSharing() {
     setStatus('화면 공유가 이미 시작되었습니다.');
     return;
   }
-  if (!navigator.mediaDevices?.getDisplayMedia) {
+  if (!navigator.mediaDevices?.getUserMedia) {
     setStatus('이 환경에서는 화면 공유 기능을 사용할 수 없습니다.', true);
     return;
   }
