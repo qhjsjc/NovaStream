@@ -29,3 +29,11 @@ surface.addEventListener('touchmove',e=>{if(!connected)return;e.preventDefault()
 surface.addEventListener('touchend',e=>{if(!connected)return;e.preventDefault();if(!gesture||e.touches.length)return;const g=gesture;gesture=null;if(g.moved||Date.now()-g.started>450)return;if(g.count>=2){lastTap=null;sendMouse({action:'left-click',x:cx,y:cy});return;}const now=Date.now();if(lastTap&&now-lastTap.time<360&&Math.hypot(g.tapX-lastTap.x,g.tapY-lastTap.y)<48){sendMouse({action:'right-click',x:cx,y:cy});lastTap=null;}else lastTap={time:now,x:g.tapX,y:g.tapY};},{passive:false});
 surface.addEventListener('touchcancel',()=>gesture=null);window.addEventListener('resize',paint);video.addEventListener('loadedmetadata',paint);
 window.addEventListener('beforeunload',cleanup);
+const settingsPanel=$('streamSettings');
+$('settingsToggle').addEventListener('click',()=>{settingsPanel.hidden=!settingsPanel.hidden;});
+$('applySettings').addEventListener('click',()=>{
+ const settings={resolution:Number($('qualityResolution').value),fps:Number($('qualityFps').value),bitrateMbps:Number($('qualityBitrate').value)};
+ if(!socket||socket.readyState!==WebSocket.OPEN){$('settingsStatus').textContent='PC 연결이 필요합니다.';return;}
+ socket.send(JSON.stringify({type:'remote-settings',data:settings}));
+ $('settingsStatus').textContent='PC에 설정을 전달했습니다. 적용 상태를 기다리는 중…';
+});
