@@ -5,9 +5,6 @@ let mainWindow;
 let tray;
 let isQuitting = false;
 let localServer;
-let tray;
-let isQuitting = false;
-let localServer;
 
 async function chooseCaptureSource() {
   const sources = await desktopCapturer.getSources({
