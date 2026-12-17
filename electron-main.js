@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
   app.setAppUserModelId('com.novastream.desktop');
   try {
     const { startServer } = require('./server/src/index.js');
-    const localServer = await startServer(0, '0.0.0.0');
+    const localServer = await startServer(38472, '0.0.0.0');
     const port = localServer.address().port;
     createWindow(port);
     setupAutoUpdates();
