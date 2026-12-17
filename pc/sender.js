@@ -1,77 +1,17 @@
-const roomInput = document.getElementById('room');
-const startButton = document.getElementById('start');
-const stopButton = document.getElementById('stop');
-const statusText = document.getElementById('status');
-const preview = document.getElementById('preview');
-const qualitySelect = document.getElementById('quality');
-const phoneAddress = document.getElementById('phone-address');
-const pairingButton = document.getElementById('pairing');
-pairingButton?.addEventListener('click', async () => {
-  try {
-    const response = await fetch('/api/pairing?action=start', { method: 'POST' });
-    const result = await response.json();
-    roomInput.value = result.code;
-    status(`Pairing mode active. Enter code ${result.code} on your phone (expires in 2 minutes).`);
-    pairingButton.textContent = 'Pairing mode active';
-  } catch (error) { status(`Could not start pairing: ${error.message}`, true); }
-});
-fetch('/api/info').then(response => response.json()).then(info => {
-  const urls = (info.addresses || []).map(ip => `http://${ip}:${info.port}/pc/receiver.html`);
-  phoneAddress.textContent = urls.length ? urls.join('  |  ') : 'No local IPv4 address found. Check Wi-Fi.';
-}).catch(() => { phoneAddress.textContent = 'Could not load the phone address.'; });
-let socket = null, peer = null, stream = null, started = false, makingOffer = false;
-let pendingCandidates = [];
-const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }], iceCandidatePoolSize: 4 };
-function status(message, bad = false) { statusText.textContent = message; statusText.className = bad ? 'status error' : 'status'; }
-function signal(type, data) { if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, data })); }
-async function start() {
-  if (started) return;
-  const roomId = roomInput.value.trim();
-  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(roomId)) { status('Room code must be 4–64 letters, numbers, _ or -.', true); return; }
-  if (!navigator.mediaDevices?.getDisplayMedia) { status('Screen capture is unavailable. Open this page on the PC using http://localhost:8080 or HTTPS.', true); return; }
-  try {
-    const height = Number(qualitySelect.value);
-    status('Choose the screen or window to share…');
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: Math.round(height * 16 / 9) }, height: { ideal: height }, frameRate: { ideal: 60, max: 60 } }, audio: false });
-    preview.srcObject = stream;
-    stream.getVideoTracks()[0].addEventListener('ended', stop);
-    peer = new RTCPeerConnection(rtcConfig);
-    stream.getTracks().forEach(track => peer.addTrack(track, stream));
-    peer.onicecandidate = event => { if (event.candidate) signal('ice-candidate', event.candidate); };
-    peer.onconnectionstatechange = () => status(`Video connection: ${peer.connectionState}`);
-    peer.oniceconnectionstatechange = () => { if (peer.iceConnectionState === 'failed') status('Direct connection failed. TURN relay support is the next networking step.', true); };
-    socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
-    socket.onopen = () => { socket.send(JSON.stringify({ type: 'join', roomId, role: 'sender' })); status('Server connected. Waiting for the phone…'); };
-    socket.onmessage = async event => {
-      const message = JSON.parse(event.data);
-      if (message.type === 'joined') status('Room joined. Enter the same code on the phone.');
-      if (message.type === 'peer-joined' && !makingOffer && !peer.localDescription) {
-        try { makingOffer = true; const offer = await peer.createOffer(); await peer.setLocalDescription(offer); signal('offer', peer.localDescription); status('Phone found. Negotiating video connection…'); }
-        catch (error) { status(`Offer failed: ${error.message}`, true); } finally { makingOffer = false; }
-      }
-      if (message.type === 'answer' && message.data) {
-        try { await peer.setRemoteDescription(message.data); for (const candidate of pendingCandidates) await peer.addIceCandidate(candidate); pendingCandidates = []; status('Phone connected. Sending screen video.'); }
-        catch (error) { status(`Answer failed: ${error.message}`, true); }
-      }
-      if (message.type === 'ice-candidate' && message.data) {
-        try { if (peer.remoteDescription) await peer.addIceCandidate(message.data); else pendingCandidates.push(message.data); }
-        catch (error) { console.warn('ICE candidate rejected', error); }
-      }
-      if (message.type === 'peer-left') status('Phone disconnected. Waiting for it to reconnect…');
-      if (message.type === 'error') status(`Server error: ${message.code}`, true);
-    };
-    socket.onerror = () => status('Signaling connection failed. Check that the server is running.', true);
-    socket.onclose = () => { if (started) status('Signaling connection closed.', true); };
-    started = true; startButton.disabled = true; stopButton.disabled = false; roomInput.disabled = true;
-  } catch (error) { status(`Could not start sharing: ${error.message}`, true); stop(); }
-}
-function stop() {
-  started = false; pendingCandidates = [];
-  if (socket) { socket.close(); socket = null; }
-  if (peer) { peer.close(); peer = null; }
-  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null; }
-  preview.srcObject = null; startButton.disabled = false; stopButton.disabled = true; roomInput.disabled = false; status('Sharing stopped.');
-}
-startButton.addEventListener('click', start);
-stopButton.addEventListener('click', stop);
-window.addEventListener('beforeunload', stop);
+const $=id=>document.getElementById(id),settingsFields=['pcName','resolution','fps','bitrateMbps','quality'];
+let currentSettings={pcName:'',resolution:1080,fps:60,bitrateMbps:12,quality:'balanced'},roomCode='',pairExpiry=0,pairTimer=null;
+let socket=null,peer=null,stream=null,started=false,pendingCandidates=[],makingOffer=false;
+const rtcConfig={iceServers:[{urls:'stun:stun.l.google.com:19302'}],iceCandidatePoolSize:4};
+function status(message,bad=false){$('status').textContent=message;$('status').className=bad?'status error':'status';}
+async function loadSettings(){try{currentSettings=await(await fetch('/api/settings')).json();settingsFields.forEach(id=>$(id).value=currentSettings[id]??'');$('saveStatus').textContent='저장된 설정을 불러왔습니다.';}catch(e){$('saveStatus').textContent='설정 로드 실패: '+e.message;}}
+async function saveSettings(){const next={};settingsFields.forEach(id=>next[id]=$(id).value);try{const r=await fetch('/api/settings',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(next)}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'저장 실패');currentSettings=d.settings;$('saveStatus').textContent='저장 완료 · 다음 화면 공유부터 적용됩니다.';}catch(e){$('saveStatus').textContent='저장 실패: '+e.message;}}
+function stopPairingUi(message){clearInterval(pairTimer);pairTimer=null;pairExpiry=0;roomCode='';$('pairCode').textContent='------';$('pairStatus').textContent=message;$('pairing').disabled=false;$('pairing').textContent='페어링 모드 시작';$('stopPairing').disabled=true;}
+function updatePairTimer(){const left=Math.max(0,Math.ceil((pairExpiry-Date.now())/1000));$('pairTimer').textContent=left?('자동 검색 가능 · '+left+'초 남음'):'휴대폰 앱에서 자동 검색';if(!left&&pairExpiry)stopPairingUi('페어링 시간이 만료되었습니다.');}
+async function startPairing(){$('pairing').disabled=true;$('pairStatus').textContent='페어링 모드를 시작하는 중…';try{const d=await(await fetch('/api/pairing?action=start',{method:'POST'})).json();if(!d.active)throw Error('시작 실패');roomCode=d.code;pairExpiry=d.expiresAt;$('pairCode').textContent=roomCode;$('pairStatus').textContent='주변 Android 앱에서 이 PC를 자동 검색합니다.';$('pairing').textContent='페어링 활성화됨';$('stopPairing').disabled=false;clearInterval(pairTimer);pairTimer=setInterval(updatePairTimer,1000);updatePairTimer();}catch(e){$('pairing').disabled=false;$('pairStatus').textContent='시작 실패: '+e.message;}}
+async function stopPairing(){try{await fetch('/api/pairing?action=stop',{method:'POST'});}catch{}stopPairingUi('페어링 모드가 종료되었습니다.');}
+function signal(type,data){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type,data}));}
+async function startSharing(){if(started)return;if(!roomCode){status('먼저 페어링 모드를 시작하세요.',true);return;}if(!navigator.mediaDevices?.getDisplayMedia){status('화면 캡처를 사용할 수 없습니다.',true);return;}try{const h=Number(currentSettings.resolution||1080),fps=Number(currentSettings.fps||60);status('공유할 화면 또는 게임 창을 선택하세요…');stream=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:Math.round(h*16/9)},height:{ideal:h},frameRate:{ideal:fps,max:fps}},audio:false});$('preview').srcObject=stream;stream.getVideoTracks()[0].addEventListener('ended',stopSharing);peer=new RTCPeerConnection(rtcConfig);stream.getTracks().forEach(t=>peer.addTrack(t,stream));const vs=peer.getSenders().find(s=>s.track?.kind==='video');if(vs){const p=vs.getParameters();p.encodings=p.encodings?.length?p.encodings:[{}];p.encodings[0].maxBitrate=Number(currentSettings.bitrateMbps||12)*1000000;try{await vs.setParameters(p);}catch(e){console.warn(e);}}peer.onicecandidate=e=>{if(e.candidate)signal('ice-candidate',e.candidate);};peer.onconnectionstatechange=()=>status('영상 연결 상태: '+peer.connectionState);peer.oniceconnectionstatechange=()=>{if(peer.iceConnectionState==='failed')status('직접 연결 실패: TURN 중계가 필요한 네트워크일 수 있습니다.',true);};socket=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host);socket.onopen=()=>{socket.send(JSON.stringify({type:'join',roomId:roomCode,role:'sender'}));status('서버 연결됨 · 휴대폰을 기다리는 중');};socket.onmessage=async e=>{const m=JSON.parse(e.data);if(m.type==='joined')status('페어링 방에 참가했습니다.');if(m.type==='peer-joined'&&!makingOffer&&!peer.localDescription){try{makingOffer=true;const o=await peer.createOffer();await peer.setLocalDescription(o);signal('offer',peer.localDescription);status('휴대폰 발견 · 연결 협상 중…');}catch(err){status('연결 실패: '+err.message,true);}finally{makingOffer=false;}}if(m.type==='answer'&&m.data){try{await peer.setRemoteDescription(m.data);for(const c of pendingCandidates)await peer.addIceCandidate(c);pendingCandidates=[];status('휴대폰 연결 완료 · 화면 전송 중');}catch(err){status('응답 처리 실패: '+err.message,true);}}if(m.type==='ice-candidate'&&m.data){try{if(peer.remoteDescription)await peer.addIceCandidate(m.data);else pendingCandidates.push(m.data);}catch(err){console.warn(err);}}if(m.type==='peer-left')status('휴대폰 연결이 끊겼습니다. 재연결을 기다립니다.');if(m.type==='error')status('서버 오류: '+m.code,true);};socket.onerror=()=>status('시그널 서버 연결 실패',true);started=true;$('start').disabled=true;$('stop').disabled=false;}catch(e){status('화면 공유 실패: '+e.message,true);stopSharing();}}
+function stopSharing(){started=false;pendingCandidates=[];if(socket){socket.close();socket=null;}if(peer){peer.close();peer=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('preview').srcObject=null;$('start').disabled=false;$('stop').disabled=true;status('화면 전송이 중지되었습니다.');}
+$('saveSettings').addEventListener('click',saveSettings);$('pairing').addEventListener('click',startPairing);$('stopPairing').addEventListener('click',stopPairing);$('start').addEventListener('click',startSharing);$('stop').addEventListener('click',stopSharing);
+fetch('/api/info').then(r=>r.json()).then(d=>{$('networkInfo').textContent='PC 주소: '+(d.addresses||[]).join(' · ')+' | 자동 검색 UDP 포트: '+d.discoveryPort;}).catch(()=>$('networkInfo').textContent='네트워크 정보를 확인할 수 없습니다.');
+loadSettings();window.addEventListener('beforeunload',stopSharing);
