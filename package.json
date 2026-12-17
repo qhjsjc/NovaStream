@@ -1,12 +1,12 @@
 {
   "name": "novastream-desktop",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "NovaStream Windows desktop screen streaming app",
   "main": "electron-main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "ws": "^8.18.0",
@@ -48,13 +48,6 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NovaStream"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "qhjsjc",
-        "repo": "NovaStream"
-      }
-    ]
+    }
   }
 }
