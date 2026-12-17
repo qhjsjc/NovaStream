@@ -22,6 +22,7 @@
     "asar": true,
     "files": [
       "electron-main.js",
+      "preload.js",
       "server/**/*",
       "pc/**/*",
       "node_modules/**/*",
