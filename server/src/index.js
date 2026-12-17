@@ -12,7 +12,7 @@ const defaults = { pcName: os.hostname(), resolution: 1080, fps: 60, bitrateMbps
 let settings = { ...defaults }, pairingCode = settings.deviceToken, pairingExpiresAt = Number.MAX_SAFE_INTEGER, beaconTimer = null;
 const discovery = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8' };
-try { fs.mkdirSync(settingsDir,{recursive:true}); if(fs.existsSync(settingsFile)) settings={...defaults,...JSON.parse(fs.readFileSync(settingsFile,'utf8'))}; if(!/^[a-f0-9]{48}$/.test(settings.deviceToken||'')){settings.deviceToken=require('node:crypto').randomBytes(24).toString('hex');fs.writeFileSync(settingsFile,JSON.stringify(settings,null,2));} } catch(e){console.warn('Settings load:',e.message);}
+try { fs.mkdirSync(settingsDir,{recursive:true}); if(fs.existsSync(settingsFile)) settings={...defaults,...JSON.parse(fs.readFileSync(settingsFile,'utf8'))}; if(!/^[a-f0-9]{48}$/.test(settings.deviceToken||''))settings.deviceToken=require('node:crypto').randomBytes(24).toString('hex');if(!fs.existsSync(settingsFile)||!JSON.parse(fs.readFileSync(settingsFile,'utf8')).deviceToken)fs.writeFileSync(settingsFile,JSON.stringify(settings,null,2)); } catch(e){console.warn('Settings load:',e.message);}
 function saveSettings(next) {
  const resolution=[720,1080,1440,2160].includes(Number(next.resolution))?Number(next.resolution):1080;
  const fps=[30,60].includes(Number(next.fps))?Number(next.fps):60;
