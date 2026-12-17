@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "check": "node --check src/index.js && node --check ../pc/sender.js && node --check ../pc/receiver.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
