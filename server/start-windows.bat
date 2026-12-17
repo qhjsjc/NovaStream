@@ -18,7 +18,7 @@ if not exist node_modules (
 )
 echo.
 echo PC sender: http://localhost:8080/
-for /f "tokens=*" %%i in ('powershell -NoProfile -Command "Get-NetIPAddress -AddressFamily IPv4 ^| Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } ^| Select-Object -First 1 -ExpandProperty IPAddress"') do set LAN_IP=%%i
+for /f "tokens=*" %%i in ('powershell -NoProfile -Command "Get-NetIPConfiguration ^| Where-Object { $_.IPv4DefaultGateway -ne $null } ^| Select-Object -First 1 -ExpandProperty IPv4Address ^| Select-Object -First 1 -ExpandProperty IPAddress"') do set LAN_IP=%%i
 if defined LAN_IP (
   echo Phone receiver: http://%LAN_IP%:8080/pc/receiver.html
 ) else (
