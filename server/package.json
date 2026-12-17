@@ -1,0 +1,16 @@
+{
+  "name": "novastream-signaling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WebSocket signaling server for NovaStream WebRTC sessions",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
