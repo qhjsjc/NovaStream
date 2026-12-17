@@ -1,7 +1,10 @@
-const { app, BrowserWindow, desktopCapturer, dialog, session } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, session, Tray, Menu, nativeImage } = require('electron');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
+let tray;
+let isQuitting = false;
+let localServer;
 
 async function chooseCaptureSource() {
   const sources = await desktopCapturer.getSources({
