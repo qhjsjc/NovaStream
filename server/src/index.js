@@ -8,7 +8,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 const PORT = Number(process.env.PORT || 38472), HOST = process.env.HOST || '0.0.0.0', DISCOVERY_PORT = 38473;
 const rooms = new Map(), webRoot = path.resolve(__dirname, '../../');
 const settingsDir = path.join(os.homedir(), '.novastream'), settingsFile = path.join(settingsDir, 'settings.json');
-const defaults = { pcName: os.hostname(), targetDisplayId: 'primary', resolution: 1080, fps: 60, bitrateMbps: 12, quality: 'balanced', deviceToken: require('node:crypto').randomBytes(24).toString('hex') };
+const defaults = { pcName: os.hostname(), targetDisplayId: 'primary', resolution: 1080, fps: 60, bitrateMbps: 20, quality: 'balanced', deviceToken: require('node:crypto').randomBytes(24).toString('hex') };
 let settings = { ...defaults }, pairingCode = settings.deviceToken, pairingExpiresAt = Number.MAX_SAFE_INTEGER, beaconTimer = null;
 const discovery = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8' };
@@ -16,7 +16,7 @@ try { fs.mkdirSync(settingsDir,{recursive:true}); if(fs.existsSync(settingsFile)
 function saveSettings(next) {
  const resolution=[720,1080,1440,2160].includes(Number(next.resolution))?Number(next.resolution):1080;
  const fps=[30,60].includes(Number(next.fps))?Number(next.fps):60;
- const bitrateMbps=Math.max(2,Math.min(50,Number(next.bitrateMbps)||12));
+ const bitrateMbps=Math.max(2,Math.min(80,Number(next.bitrateMbps)||20));
  const quality=['economy','balanced','high'].includes(next.quality)?next.quality:'balanced';
  const pcName=String(next.pcName||os.hostname()).trim().slice(0,40)||os.hostname();
  const targetDisplayId=String(next.targetDisplayId||'primary').slice(0,64);
