@@ -4,6 +4,10 @@ const disconnectButton = document.getElementById('disconnect');
 const fullscreenButton = document.getElementById('fullscreen');
 const statusText = document.getElementById('status');
 const video = document.getElementById('screen');
+const keyboardToggle = document.getElementById('keyboardToggle');
+const remoteKeyboard = document.getElementById('remoteKeyboard');
+const remoteText = document.getElementById('remoteText');
+const sendTextButton = document.getElementById('sendText');
 const detectedCode = new URLSearchParams(location.search).get('room');
 if (detectedCode) { roomInput.value = detectedCode; window.addEventListener('load', () => setTimeout(() => connect(), 350)); }
 let socket = null, peer = null, connected = false, pendingCandidates = [];
@@ -53,6 +57,17 @@ function disconnect() {
   if (peer) { peer.close(); peer = null; }
   video.srcObject = null; connectButton.disabled = false; disconnectButton.disabled = true; roomInput.disabled = false; status('Disconnected.');
 }
+keyboardToggle?.addEventListener('click', () => {
+  if (!remoteKeyboard) return;
+  const opening = remoteKeyboard.hidden;
+  remoteKeyboard.hidden = !opening;
+  if (opening) remoteText?.focus();
+  else remoteText?.blur();
+});
+sendTextButton?.addEventListener('click', sendRemoteText);
+remoteText?.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendRemoteText(); }
+});
 connectButton.addEventListener('click', connect);
 disconnectButton.addEventListener('click', disconnect);
 if (fullscreenButton) fullscreenButton.addEventListener('click', async () => { try { if (video.requestFullscreen) await video.requestFullscreen(); else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen(); } catch (error) { status(`Full screen unavailable: ${error.message}`, true); } });
@@ -67,6 +82,13 @@ function sendMouseInput(data) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'mouse-input', data }));
   }
+}
+function sendRemoteText() {
+  const value = remoteText?.value ?? '';
+  if (!value || !socket || socket.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify({ type: 'remote-text', data: value.slice(0, 2000) }));
+  remoteText.value = '';
+  remoteText.blur();
 }
 function videoRect() {
   if (!surface || !video) return null;
