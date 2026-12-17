@@ -1,4 +1,5 @@
-const { app, BrowserWindow, desktopCapturer, dialog, session, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
+const path = require('node:path');
 const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
@@ -6,32 +7,27 @@ let tray;
 let isQuitting = false;
 let localServer;
 
-async function chooseCaptureSource() {
+ipcMain.handle('novastream:get-primary-screen', async () => {
+  const display = screen.getPrimaryDisplay();
   const sources = await desktopCapturer.getSources({
-    types: ['screen', 'window'],
-    thumbnailSize: { width: 320, height: 180 }
+    types: ['screen'],
+    thumbnailSize: { width: 1, height: 1 }
   });
-  if (!sources.length) return null;
+  const source = sources.find(item => item.display_id === String(display.id)) || sources[0];
+  if (!source) throw new Error('기본 모니터 화면을 찾을 수 없습니다.');
+  return {
+    id: source.id,
+    width: display.size.width,
+    height: display.size.height
+  };
+});
 
-  const labels = sources.map((source, index) => `${index + 1}. ${source.name}`);
-  labels.push('취소');
+function createWindow(port, showWindow = false) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (showWindow) { mainWindow.show(); mainWindow.focus(); }
+    return mainWindow;
+  }
 
-  const result = await dialog.showMessageBox(mainWindow, {
-    type: 'question',
-    title: 'NovaStream 화면 선택',
-    message: '휴대폰으로 전송할 화면 또는 창을 선택하세요.',
-    detail: '선택한 화면의 내용이 연결된 휴대폰에 표시됩니다.',
-    buttons: labels,
-    cancelId: labels.length - 1,
-    defaultId: 0,
-    noLink: true
-  });
-
-  if (result.response === labels.length - 1) return null;
-  return sources[result.response];
-}
-
-function createWindow(port) {
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 820,
@@ -40,28 +36,26 @@ function createWindow(port) {
     title: 'NovaStream',
     backgroundColor: '#0b1020',
     autoHideMenuBar: true,
+    show: false,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: false
     }
   });
 
   mainWindow.loadURL(`http://127.0.0.1:${port}/`);
-
-  session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
-    try {
-      const source = await chooseCaptureSource();
-      callback(source ? { video: source } : {});
-    } catch {
-      callback({});
-    }
+  mainWindow.once('ready-to-show', () => {
+    if (showWindow && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
   });
 
   mainWindow.on('close', (event) => {
     if (!isQuitting && tray) { event.preventDefault(); mainWindow.hide(); }
   });
   mainWindow.on('closed', () => { mainWindow = null; });
+  return mainWindow;
 }
 
 function setupAutoUpdates() {
@@ -69,7 +63,7 @@ function setupAutoUpdates() {
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('update-available', () => {
-    dialog.showMessageBox(mainWindow, {
+    dialog.showMessageBox({
       type: 'info',
       title: 'NovaStream 업데이트',
       message: '새 업데이트를 다운로드하고 있습니다.',
@@ -78,7 +72,7 @@ function setupAutoUpdates() {
     });
   });
   autoUpdater.on('update-downloaded', async () => {
-    const result = await dialog.showMessageBox(mainWindow, {
+    const result = await dialog.showMessageBox({
       type: 'info',
       title: 'NovaStream 업데이트 준비 완료',
       message: '새 버전이 다운로드되었습니다.',
@@ -102,27 +96,27 @@ app.whenReady().then(async () => {
 
     const traySvg = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="8" fill="#4388f5"/><path d="M10 8h12v3H13v4h8v3h-8v6h-3z" fill="white"/></svg>';
     tray = new Tray(nativeImage.createFromDataURL('data:image/svg+xml;base64,' + Buffer.from(traySvg).toString('base64')));
-    tray.setToolTip('NovaStream - PC 서버 실행 중');
+    tray.setToolTip('NovaStream - 백그라운드 연결 대기 중');
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'NovaStream 열기', click: () => {
-        if (!mainWindow) createWindow(port);
-        else { mainWindow.show(); mainWindow.focus(); }
-      }},
+      { label: 'NovaStream 설정 열기', click: () => createWindow(port, true) },
       { label: '서버 상태 확인', click: async () => {
         try {
           const response = await fetch('http://127.0.0.1:38472/health');
           const data = await response.json();
-          dialog.showMessageBox({ type: 'info', title: 'NovaStream', message: data.ok ? 'PC 서버가 실행 중입니다.' : '서버 응답을 확인할 수 없습니다.' });
+          dialog.showMessageBox({
+            type: 'info',
+            title: 'NovaStream',
+            message: data.ok ? 'PC 서버가 실행 중이며 모바일 연결을 기다리고 있습니다.' : '서버 응답을 확인할 수 없습니다.'
+          });
         } catch { dialog.showErrorBox('NovaStream', 'PC 서버에 연결할 수 없습니다.'); }
       }},
       { type: 'separator' },
       { label: '종료', click: () => { isQuitting = true; app.quit(); }}
     ]));
-    tray.on('double-click', () => {
-      if (!mainWindow) createWindow(port);
-      else { mainWindow.show(); mainWindow.focus(); }
-    });
-    createWindow(port);
+    tray.on('double-click', () => createWindow(port, true));
+
+    // Hidden renderer keeps the signaling client and automatic desktop capture alive.
+    createWindow(port, false);
     setupAutoUpdates();
   } catch (error) {
     dialog.showErrorBox('NovaStream 실행 오류', error.message);
