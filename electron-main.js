@@ -1,4 +1,5 @@
 const { app, BrowserWindow, desktopCapturer, dialog, session } = require('electron');
+const { autoUpdater } = require('electron-updater');
 
 let mainWindow;
 
@@ -59,7 +60,36 @@ function createWindow(port) {
   });
 }
 
+function setupAutoUpdates() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', () => {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'NovaStream 업데이트',
+      message: '새 업데이트를 다운로드하고 있습니다.',
+      detail: '다운로드가 끝나면 앱을 종료할 때 자동으로 설치됩니다.',
+      buttons: ['확인']
+    });
+  });
+  autoUpdater.on('update-downloaded', async () => {
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'NovaStream 업데이트 준비 완료',
+      message: '새 버전이 다운로드되었습니다.',
+      detail: '지금 재시작하여 업데이트를 설치할까요?',
+      buttons: ['지금 재시작', '나중에'],
+      defaultId: 0
+    });
+    if (result.response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.on('error', (error) => console.error('NovaStream updater:', error));
+  autoUpdater.checkForUpdates().catch(error => console.error('Update check failed:', error));
+}
+
 app.whenReady().then(async () => {
+  setupAutoUpdates();
   app.setAppUserModelId('com.novastream.desktop');
   try {
     const { startServer } = require('./server/src/index.js');
