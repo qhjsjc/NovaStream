@@ -133,6 +133,9 @@ public class MainActivity extends Activity {
             TextView wake=action("PC 깨우기",0xff263b5f,() -> wakePc(index,state));
             LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(0,dp(44),1); wp.leftMargin=dp(9); actions.addView(wake,wp);
             card.addView(actions,ap);
+            LinearLayout.LayoutParams dpair=lp(-1,42); dpair.topMargin=dp(8);
+            TextView pair=action("페어링 모드 검색",0xff344b70,() -> discoverPairing(index,state));
+            card.addView(pair,dpair);
             LinearLayout.LayoutParams cp=lp(-1,-2); cp.bottomMargin=dp(13); list.addView(card,cp);
         }
     }
@@ -205,11 +208,31 @@ public class MainActivity extends Activity {
             });
         });
     }
-    private void openReceiver(String ip) {
+    private void discoverPairing(int index, TextView state) {
+        JSONObject pc=computers.optJSONObject(index); if(pc==null)return;
+        String ip=pc.optString("ip"); state.setText("●  PC 페어링 모드 검색 중…");
+        executor.execute(()->{
+            long deadline=System.currentTimeMillis()+30000; String code=null; String error="";
+            while(System.currentTimeMillis()<deadline && code==null) {
+                HttpURLConnection c=null;
+                try {
+                    c=(HttpURLConnection)new URL("http://"+ip+":38472/api/pairing").openConnection();
+                    c.setConnectTimeout(1800); c.setReadTimeout(1800);
+                    if(c.getResponseCode()==200) { JSONObject data=new JSONObject(new String(c.getInputStream().readAllBytes(), "UTF-8")); if(data.optBoolean("active")) code=data.optString("code",null); }
+                } catch(Exception e) { error=e.getMessage(); }
+                finally { if(c!=null)c.disconnect(); }
+                if(code==null) try { Thread.sleep(1000); } catch(InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
+            final String found=code, why=error;
+            runOnUiThread(()->{ if(found!=null && found.matches("[0-9]{6}")) openReceiver(ip,found); else state.setText("●  페어링 모드를 찾지 못했습니다. PC에서 페어링 모드를 켜 주세요."+(why.isEmpty()?"":" · "+why)); });
+        });
+    }
+    private void openReceiver(String ip) { openReceiver(ip, "NOVA2026"); }
+    private void openReceiver(String ip, String code) {
         web=new WebView(this); web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true); web.getSettings().setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
-        setContentView(web); web.loadUrl("http://"+ip+":38472/pc/receiver.html");
+        setContentView(web); web.loadUrl("http://"+ip+":38472/pc/receiver.html?room="+Uri.encode(code));
     }
     private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_SHORT).show(); }
     @Override public void onBackPressed() { if(web!=null) { web.destroy(); web=null; showHome(); } else super.onBackPressed(); }
