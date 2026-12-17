@@ -19,7 +19,7 @@ function saveSettings(next) {
  const bitrateMbps=Math.max(2,Math.min(50,Number(next.bitrateMbps)||12));
  const quality=['economy','balanced','high'].includes(next.quality)?next.quality:'balanced';
  const pcName=String(next.pcName||os.hostname()).trim().slice(0,40)||os.hostname();
- settings={pcName,resolution,fps,bitrateMbps,quality}; fs.mkdirSync(settingsDir,{recursive:true}); fs.writeFileSync(settingsFile,JSON.stringify(settings,null,2)); return settings;
+ settings={pcName,resolution,fps,bitrateMbps,quality,deviceToken:settings.deviceToken}; fs.mkdirSync(settingsDir,{recursive:true}); fs.writeFileSync(settingsFile,JSON.stringify(settings,null,2)); return settings;
 }
 function broadcasts(){
  const out=new Set(['255.255.255.255']);
