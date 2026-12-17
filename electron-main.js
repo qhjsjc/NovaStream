@@ -79,6 +79,31 @@ ipcMain.handle('novastream:get-primary-screen', async () => {
   };
 });
 
+ipcMain.handle('novastream:get-screen-list', async () => {
+  return screen.getAllDisplays().map((display, index) => ({
+    id: String(display.id),
+    label: display.label || ('디스플레이 ' + (index + 1)),
+    width: display.size.width,
+    height: display.size.height,
+    isPrimary: display.id === screen.getPrimaryDisplay().id
+  }));
+});
+
+ipcMain.handle('novastream:get-screen-source', async (_event, requestedId) => {
+  const displays = screen.getAllDisplays();
+  const display = requestedId && requestedId !== 'primary'
+    ? displays.find(item => String(item.id) === String(requestedId))
+    : screen.getPrimaryDisplay();
+  const selected = display || screen.getPrimaryDisplay();
+  const sources = await desktopCapturer.getSources({
+    types: ['screen'],
+    thumbnailSize: { width: 1, height: 1 }
+  });
+  const source = sources.find(item => item.display_id === String(selected.id));
+  if (!source) throw new Error('선택한 디스플레이 화면을 찾을 수 없습니다.');
+  return { id: source.id, width: selected.size.width, height: selected.size.height, displayId: String(selected.id) };
+});
+
 function createWindow(port, showWindow = false) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (showWindow) { mainWindow.show(); mainWindow.focus(); }
