@@ -7,6 +7,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.net.wifi.WifiManager;
+import android.net.DhcpInfo;
 import android.content.SharedPreferences;
 import org.json.JSONObject;
 import java.net.DatagramPacket;
@@ -122,7 +123,7 @@ public class MainActivity extends Activity {
 
                 WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
                 if (wifi != null) {
-                    WifiManager.DhcpInfo dhcp = wifi.getDhcpInfo();
+                    DhcpInfo dhcp = wifi.getDhcpInfo();
                     if (dhcp != null && dhcp.ipAddress != 0 && dhcp.netmask != 0) {
                         int broadcast = (dhcp.ipAddress & dhcp.netmask) | ~dhcp.netmask;
                         byte[] bytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(broadcast).array();
