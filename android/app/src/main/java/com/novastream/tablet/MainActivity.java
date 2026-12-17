@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     private Thread scanThread;
 
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        super.onCreate(state);getWindow().setStatusBarColor(Color.BLACK);getWindow().setNavigationBarColor(Color.BLACK);
         prefs=getSharedPreferences("novastream",MODE_PRIVATE);loadSaved();showHome();
     }
     @Override protected void onResume(){super.onResume();startDiscovery();}
@@ -83,8 +83,10 @@ public class MainActivity extends Activity {
     }
     private void wakePc(JSONObject pc){String mac=pc.optString("mac","");if(!mac.matches("(?i)^([0-9a-f]{2}:){5}[0-9a-f]{2}$")){Toast.makeText(this,"이 PC의 유선 랜 MAC 주소를 확인할 수 없습니다.",Toast.LENGTH_SHORT).show();return;}executor.execute(()->{try{String[] parts=mac.split(":");byte[] raw=new byte[6];for(int i=0;i<6;i++)raw[i]=(byte)Integer.parseInt(parts[i],16);byte[] packet=new byte[102];for(int i=0;i<6;i++)packet[i]=(byte)0xff;for(int i=6;i<packet.length;i++)packet[i]=raw[(i-6)%6];try(DatagramSocket socket=new DatagramSocket()){socket.setBroadcast(true);socket.send(new DatagramPacket(packet,packet.length,InetAddress.getByName("255.255.255.255"),9));}runOnUiThread(()->Toast.makeText(this,"PC 깨우기 신호를 전송했습니다.",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"깨우기 실패: "+e.getMessage(),Toast.LENGTH_SHORT).show());}});}
     private void openReceiver(String ip,String code){
-        web=new WebView(this);web.setBackgroundColor(Color.BLACK);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.setWebViewClient(new WebViewClient());setContentView(web);web.loadUrl("http://"+ip+":38472/pc/receiver.html?room="+Uri.encode(code));
+        web=new WebView(this);web.setBackgroundColor(Color.BLACK);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.setWebViewClient(new WebViewClient());setContentView(web);enterImmersive();web.loadUrl("http://"+ip+":38472/pc/receiver.html?room="+Uri.encode(code));
     }
+    private void enterImmersive(){getWindow().getDecorView().setSystemUiVisibility(5894|1024|512|4096);}
+    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus&&web!=null)enterImmersive();}
     @Override public void onBackPressed(){if(web!=null){web.destroy();web=null;showHome();startDiscovery();}else super.onBackPressed();}
     @Override protected void onDestroy(){stopDiscovery();executor.shutdownNow();if(web!=null)web.destroy();super.onDestroy();}
 }
