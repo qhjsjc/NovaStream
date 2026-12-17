@@ -5,6 +5,16 @@ const statusText = document.getElementById('status');
 const preview = document.getElementById('preview');
 const qualitySelect = document.getElementById('quality');
 const phoneAddress = document.getElementById('phone-address');
+const pairingButton = document.getElementById('pairing');
+pairingButton?.addEventListener('click', async () => {
+  try {
+    const response = await fetch('/api/pairing?action=start', { method: 'POST' });
+    const result = await response.json();
+    roomInput.value = result.code;
+    status(`Pairing mode active. Enter code ${result.code} on your phone (expires in 2 minutes).`);
+    pairingButton.textContent = 'Pairing mode active';
+  } catch (error) { status(`Could not start pairing: ${error.message}`, true); }
+});
 fetch('/api/info').then(response => response.json()).then(info => {
   const urls = (info.addresses || []).map(ip => `http://${ip}:${info.port}/pc/receiver.html`);
   phoneAddress.textContent = urls.length ? urls.join('  |  ') : 'No local IPv4 address found. Check Wi-Fi.';
