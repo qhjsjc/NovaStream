@@ -8,11 +8,11 @@ const { WebSocketServer, WebSocket } = require('ws');
 const PORT = Number(process.env.PORT || 38472), HOST = process.env.HOST || '0.0.0.0', DISCOVERY_PORT = 38473;
 const rooms = new Map(), webRoot = path.resolve(__dirname, '../../');
 const settingsDir = path.join(os.homedir(), '.novastream'), settingsFile = path.join(settingsDir, 'settings.json');
-const defaults = { pcName: os.hostname(), resolution: 1080, fps: 60, bitrateMbps: 12, quality: 'balanced' };
-let settings = { ...defaults }, pairingCode = null, pairingExpiresAt = 0, beaconTimer = null;
+const defaults = { pcName: os.hostname(), resolution: 1080, fps: 60, bitrateMbps: 12, quality: 'balanced', deviceToken: require('node:crypto').randomBytes(24).toString('hex') };
+let settings = { ...defaults }, pairingCode = settings.deviceToken, pairingExpiresAt = Number.MAX_SAFE_INTEGER, beaconTimer = null;
 const discovery = dgram.createSocket({ type: 'udp4', reuseAddr: true });
 const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8' };
-try { fs.mkdirSync(settingsDir,{recursive:true}); if(fs.existsSync(settingsFile)) settings={...defaults,...JSON.parse(fs.readFileSync(settingsFile,'utf8'))}; } catch(e){console.warn('Settings load:',e.message);}
+try { fs.mkdirSync(settingsDir,{recursive:true}); if(fs.existsSync(settingsFile)) settings={...defaults,...JSON.parse(fs.readFileSync(settingsFile,'utf8'))}; if(!/^[a-f0-9]{48}$/.test(settings.deviceToken||'')){settings.deviceToken=require('node:crypto').randomBytes(24).toString('hex');fs.writeFileSync(settingsFile,JSON.stringify(settings,null,2));} } catch(e){console.warn('Settings load:',e.message);}
 function saveSettings(next) {
  const resolution=[720,1080,1440,2160].includes(Number(next.resolution))?Number(next.resolution):1080;
  const fps=[30,60].includes(Number(next.fps))?Number(next.fps):60;
@@ -31,18 +31,18 @@ function broadcasts(){
 }
 function stopBeacon(){if(beaconTimer)clearInterval(beaconTimer);beaconTimer=null;}
 function beacon(){
- if(!pairingCode||Date.now()>=pairingExpiresAt){pairingCode=null;pairingExpiresAt=0;stopBeacon();return;}
+ if(!pairingCode)return;
  const interfaces=[];for(const entries of Object.values(os.networkInterfaces()))for(const n of entries||[])if(n.family==='IPv4'&&!n.internal)interfaces.push({ip:n.address,mac:n.mac});
  const primary=interfaces[0]||{};
  const packet=Buffer.from(JSON.stringify({service:'novastream',version:1,name:settings.pcName,port:server.address()?.port||PORT,ip:primary.ip||'',mac:primary.mac||'',code:pairingCode,expiresAt:pairingExpiresAt}));
  for(const address of broadcasts())discovery.send(packet,DISCOVERY_PORT,address,()=>{});
 }
-function startPairing(){pairingCode=String(Math.floor(100000+Math.random()*900000));pairingExpiresAt=Date.now()+120000;stopBeacon();beacon();beaconTimer=setInterval(beacon,1500);return{active:true,code:pairingCode,expiresAt:pairingExpiresAt};}
+function startPairing(){pairingCode=settings.deviceToken;pairingExpiresAt=Number.MAX_SAFE_INTEGER;if(!beaconTimer){beacon();beaconTimer=setInterval(beacon,1500);}return{active:true,code:pairingCode,expiresAt:pairingExpiresAt};}
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),pathname=url.pathname;
- if(pathname==='/api/pairing'&&req.method==='GET'){const active=Boolean(pairingCode&&Date.now()<pairingExpiresAt);if(!active){pairingCode=null;pairingExpiresAt=0;stopBeacon();}res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({active,code:active?pairingCode:null,expiresAt:active?pairingExpiresAt:null}));return;}
- if(pathname==='/api/pairing'&&req.method==='POST'){if(url.searchParams.get('action')==='start'){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(startPairing()));}else{pairingCode=null;pairingExpiresAt=0;stopBeacon();res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({active:false}));}return;}
- if(pathname==='/api/settings'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(settings));return;}
+ if(pathname==='/api/pairing'&&req.method==='GET'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({active:true,code:pairingCode,expiresAt:null}));return;}
+ if(pathname==='/api/pairing'&&req.method==='POST'){const result=startPairing();res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(result));return;}
+ if(pathname==='/api/settings'&&req.method==='GET'){const {deviceToken,...publicSettings}=settings;res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(publicSettings));return;}
  if(pathname==='/api/settings'&&req.method==='POST'){let body='';req.on('data',chunk=>{body+=chunk;if(body.length>8192)req.destroy();});req.on('end',()=>{try{const value=saveSettings(JSON.parse(body||'{}'));res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({ok:true,settings:value}));}catch(e){res.writeHead(400,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:e.message}));}});return;}
  if(pathname==='/api/info'){const addresses=[];for(const entries of Object.values(os.networkInterfaces()))for(const n of entries||[])if(n.family==='IPv4'&&!n.internal)addresses.push(n.address);res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({port:server.address()?.port||PORT,addresses,discoveryPort:DISCOVERY_PORT}));return;}
  if(pathname==='/health'){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify({ok:true,service:'novastream-signaling',discovery:true}));return;}
@@ -54,7 +54,7 @@ const wss=new WebSocketServer({server,maxPayload:64*1024});
 function send(ws,payload){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(payload));}
 function removeClient(ws){if(!ws.roomId)return;const room=rooms.get(ws.roomId);if(!room)return;room.delete(ws);for(const peer of room)send(peer,{type:'peer-left'});if(room.size===0)rooms.delete(ws.roomId);ws.roomId=null;}
 wss.on('connection',ws=>{ws.id=randomUUID();ws.roomId=null;send(ws,{type:'connected',clientId:ws.id});ws.on('message',raw=>{let message;try{message=JSON.parse(raw.toString());}catch{send(ws,{type:'error',code:'INVALID_JSON'});return;}if(!message||typeof message.type!=='string'){send(ws,{type:'error',code:'INVALID_MESSAGE'});return;}if(message.type==='join'){const roomId=typeof message.roomId==='string'?message.roomId.trim():'';const role=message.role==='sender'?'sender':message.role==='receiver'?'receiver':'';if(!/^[a-zA-Z0-9_-]{4,64}$/.test(roomId)||!role){send(ws,{type:'error',code:'INVALID_ROOM_OR_ROLE'});return;}removeClient(ws);const room=rooms.get(roomId)||new Set();if(room.size>=2||[...room].some(peer=>peer.role===role)){send(ws,{type:'error',code:'ROOM_FULL_OR_ROLE_TAKEN'});return;}ws.roomId=roomId;ws.role=role;room.add(ws);rooms.set(roomId,room);send(ws,{type:'joined',roomId,role,peerCount:room.size});if(room.size===2)for(const peer of room)send(peer,{type:'peer-joined',peerRole:role});return;}if(!ws.roomId||!rooms.has(ws.roomId)){send(ws,{type:'error',code:'NOT_IN_ROOM'});return;}if(!['offer','answer','ice-candidate'].includes(message.type)){send(ws,{type:'error',code:'UNSUPPORTED_MESSAGE'});return;}for(const peer of rooms.get(ws.roomId))if(peer!==ws)send(peer,{type:message.type,data:message.data});});ws.on('close',()=>removeClient(ws));ws.on('error',()=>removeClient(ws));});
-discovery.on('error',e=>console.warn('Discovery UDP:',e.message));discovery.bind(DISCOVERY_PORT,'0.0.0.0',()=>{try{discovery.setBroadcast(true);}catch{}});
+discovery.on('error',e=>console.warn('Discovery UDP:',e.message));discovery.bind(DISCOVERY_PORT,'0.0.0.0',()=>{try{discovery.setBroadcast(true);}catch{}startPairing();});
 function startServer(port=PORT,host=HOST){return new Promise((resolve,reject)=>{const onError=e=>{server.off('listening',onListening);reject(e);};const onListening=()=>{server.off('error',onError);console.log('NovaStream listening on '+host+':'+server.address().port);resolve(server);};server.once('error',onError);server.once('listening',onListening);server.listen(port,host);});}
 server.on('close',()=>{stopBeacon();try{discovery.close();}catch{}});
 if(require.main===module)startServer().catch(e=>{console.error('NovaStream server failed:',e);process.exitCode=1;});
