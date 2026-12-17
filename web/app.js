@@ -51,6 +51,7 @@
         status('휴대폰 연결을 기다리는 중… 휴대폰에서 같은 코드를 입력하세요.');
         call = peer.call(target, stream);
         if (!call) status('통화를 시작하지 못했습니다. 휴대폰에서 먼저 연결 대기를 눌러주세요.', true);
+        else call.on('error', err => status('휴대폰 연결 실패: ' + err.message + '. 휴대폰에서 먼저 연결 대기를 눌렀는지 확인하세요.', true));
       });
       peer.on('error', err => status('연결 오류: ' + err.type + '. 코드를 확인하고 다시 시도하세요.', true));
       peer.on('disconnected', () => status('중계 서버 연결이 끊겼습니다.', true));
@@ -75,6 +76,7 @@
     const target = roomId();
     if (!target) return;
     phoneConnect.disabled = true;
+    phoneDisconnect.disabled = false;
     roomInput.disabled = true;
     status('연결 대기 중… 이제 PC에서 화면 공유를 시작하세요.');
     peer = new Peer(target);
