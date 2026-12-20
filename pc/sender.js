@@ -396,6 +396,7 @@ async function refreshGamepadStatus() {
   try {
     const response = await fetch('/api/gamepad-status', { cache: 'no-store' });
     const result = await response.json();
+    if (socket && socket.readyState === WebSocket.OPEN) signal('gamepad-status', result);
     const element = $('gamepadStatus');
     if (element) { element.textContent = result.message || (result.ready ? 'Xbox 컨트롤러 연결됨' : 'Xbox 컨트롤러 준비 안 됨'); element.className = result.ready ? 'status' : 'status error'; }
   } catch { setText('gamepadStatus', '가상 컨트롤러 상태를 확인할 수 없습니다.'); }
