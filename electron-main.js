@@ -32,7 +32,7 @@ function startGamepadWorker() {
     let stdoutBuffer = '';
     gamepadWorker.stdout.on('data', chunk => {
       stdoutBuffer += chunk.toString('utf8');
-      const lines = stdoutBuffer.split(/\\r?\\n/);
+      const lines = stdoutBuffer.split(/\r?\n/);
       stdoutBuffer = lines.pop() || '';
       for (const line of lines) {
         if (!line.trim()) continue;
@@ -61,7 +61,7 @@ function startGamepadWorker() {
 function sendGamepadReport(report) {
   if (!gamepadWorker || !gamepadWorker.stdin?.writable) return;
   if (gamepadWorker.stdin.writableLength > 32768) return;
-  gamepadWorker.stdin.write(JSON.stringify(report) + '\\n');
+  gamepadWorker.stdin.write(JSON.stringify(report) + '\n');
 }
 
 
