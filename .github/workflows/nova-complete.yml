@@ -54,8 +54,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
       - name: Install dependencies
         run: npm install
+      - name: Build Xbox gamepad bridge
+        run: dotnet publish tools/GamepadBridge/GamepadBridge.csproj -c Release -r win-x64 --self-contained true -o tools/GamepadBridge/publish /p:PublishSingleFile=true
       - name: Validate JavaScript
         run: node --check electron-main.js && node --check preload.js && node --check server/src/index.js && node --check pc/sender.js && node --check pc/receiver.js
       - name: Build Windows installer
