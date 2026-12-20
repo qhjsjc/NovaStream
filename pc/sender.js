@@ -175,7 +175,9 @@ async function startPairing() {
         } catch (error) {
           console.warn('[NovaStream] ICE candidate error', error);
         }
-      } else if (message.type === 'remote-settings' && message.data) {\n        await applyRemoteSettings(message.data);\n      } else if (message.type === 'mouse-input' && message.data) {
+      } else if (message.type === 'remote-settings' && message.data) {
+        await applyRemoteSettings(message.data);
+      } else if (message.type === 'mouse-input' && message.data) {
         window.novaCapture?.sendMouseInput?.(message.data);
       } else if (message.type === 'remote-text' && typeof message.data === 'string') {
         window.novaCapture?.sendTextInput?.(message.data);
