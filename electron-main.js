@@ -51,7 +51,8 @@ function startGamepadWorker() {
     });
     gamepadWorker.on('exit', code => {
       gamepadWorker = null;
-      if (!isQuitting) updateGamepadStatus({ ready: false, message: code === 0 ? '가상 컨트롤러 연결 종료' : '가상 컨트롤러 드라이버를 사용할 수 없습니다. PC 설정에서 상태를 확인하세요.' });
+      if (!isQuitting && code === 0) updateGamepadStatus({ ready: false, message: '가상 컨트롤러 연결 종료' });
+      else if (!isQuitting && gamepadStatus.message.includes('시작하는 중')) updateGamepadStatus({ ready: false, message: '가상 컨트롤러 프로세스가 예기치 않게 종료되었습니다.' });
     });
   } catch (error) {
     updateGamepadStatus({ ready: false, message: '가상 컨트롤러 실행 실패: ' + error.message });
