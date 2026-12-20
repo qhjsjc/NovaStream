@@ -7,3 +7,34 @@
 #streamSettings select{min-width:120px;padding:8px;border-radius:8px;background:#15243a;color:white;border:1px solid #506582}
 #applySettings{width:100%;padding:11px;border-radius:9px;background:#3678ef;margin-top:8px}
 #settingsStatus{font-size:11px;color:#9eb9e4;line-height:1.5}
+
+
+/* Virtual Xbox 360 controller overlay */
+#controllerToggle{position:absolute;z-index:16;right:120px;bottom:16px;width:44px;height:44px;border-radius:50%;background:#15233dcc;border:1px solid #7188aa55;font-size:19px}
+#gamepadOverlay{position:absolute;inset:0;z-index:14;pointer-events:none;background:linear-gradient(180deg,#02050b22,#02050b11 45%,#02050b66)}
+#gamepadOverlay[hidden]{display:none}
+#gamepadOverlay button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;color:#f7f9ff;font-weight:900;text-shadow:0 1px 2px #000;background:linear-gradient(145deg,#35435dE8,#17243be8);border:1px solid #9db5db66;box-shadow:0 5px 16px #0008,inset 0 1px 1px #ffffff22}
+#gamepadOverlay button.pressed{background:linear-gradient(145deg,#4d9bff,#205acb);transform:scale(.94);box-shadow:0 0 18px #4c91ff88}
+.pad-top{position:absolute;left:3%;right:3%;top:12px;display:flex;align-items:center;justify-content:space-between;gap:clamp(5px,1.3vw,18px)}
+.pad-top button{min-width:clamp(48px,6vw,82px);height:clamp(32px,5vh,48px);border-radius:12px;font-size:clamp(11px,1.5vw,16px)}
+.pad-top .pad-center{min-width:clamp(58px,7vw,92px);height:32px;border-radius:9px;font-size:10px;background:#1b2945cc}
+.pad-left,.pad-right{position:absolute;bottom:6%;width:42%;height:55%;pointer-events:none}
+.pad-left{left:2%}.pad-right{right:2%}
+.stick-control{position:absolute;width:clamp(108px,17vw,190px);height:clamp(108px,17vw,190px);pointer-events:auto;touch-action:none}
+.pad-left .stick-control{left:2%;bottom:0}.pad-right .stick-control{right:1%;bottom:0}
+.stick-base{position:absolute;inset:0;border-radius:50%;border:2px solid #9eb6db77;background:radial-gradient(circle,#243752bb,#0c1629bb 72%);box-shadow:inset 0 0 20px #0009,0 5px 18px #0007}
+.stick-knob{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:linear-gradient(145deg,#9db4d8,#394c6b);border:2px solid #d8e6ff99;box-shadow:0 4px 12px #0009;transform:translate(0,0)}
+.stick-control span{position:absolute;left:0;right:0;bottom:-18px;text-align:center;color:#d5e2f8;font-size:9px;font-weight:800;letter-spacing:.12em;text-shadow:0 1px 3px #000}
+.stick-click{position:absolute;left:clamp(115px,18vw,198px);bottom:5px;width:36px;height:32px;border-radius:9px;font-size:10px}
+.pad-right .stick-click{left:auto;right:clamp(115px,18vw,198px)}
+.dpad{position:absolute;left:clamp(135px,21vw,235px);bottom:14px;width:clamp(96px,13vw,140px);height:clamp(96px,13vw,140px);pointer-events:none}
+.dpad button{position:absolute;width:34%;height:34%;border-radius:9px;font-size:clamp(14px,2vw,22px)}
+.dpad-up{left:33%;top:0}.dpad-down{left:33%;bottom:0}.dpad-left{left:0;top:33%}.dpad-right{right:0;top:33%}
+.face-buttons{position:absolute;right:clamp(120px,18vw,205px);top:0;width:clamp(110px,16vw,175px);height:clamp(110px,16vw,175px);pointer-events:none}
+.face-buttons button{position:absolute;width:38%;height:38%;border-radius:50%;font-size:clamp(15px,2vw,22px)}
+.face-y{left:31%;top:0}.face-x{left:0;top:31%}.face-b{right:0;top:31%}.face-a{left:31%;bottom:0}
+.face-y{background:linear-gradient(145deg,#d8aa42,#88601b)!important}.face-x{background:linear-gradient(145deg,#4b91ec,#20509b)!important}.face-b{background:linear-gradient(145deg,#e66a68,#9c3438)!important}.face-a{background:linear-gradient(145deg,#63bd83,#277447)!important}
+#gamepadStatus{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);font-size:10px;color:#d7e5ff;background:#0b1424b8;border:1px solid #7188aa44;border-radius:20px;padding:5px 11px;white-space:nowrap;max-width:50vw;overflow:hidden;text-overflow:ellipsis}
+#latencyBadge{position:absolute;z-index:7;left:50%;top:12px;transform:translateX(-50%);padding:5px 9px;border-radius:15px;background:#07101dcc;color:#d8e7ff;font-size:10px;pointer-events:none}
+@media(max-height:520px){.pad-left,.pad-right{height:58%;bottom:4%}.stick-control{width:clamp(88px,15vw,140px);height:clamp(88px,15vw,140px)}.dpad{width:100px;height:100px}.face-buttons{width:112px;height:112px}}
+@media(max-width:700px){#controllerToggle{right:120px;bottom:12px}#settingsToggle{right:68px;bottom:12px}#keyboardToggle{right:12px;bottom:12px}#exit{left:12px;bottom:12px}}
