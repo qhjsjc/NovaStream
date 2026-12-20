@@ -1,5 +1,6 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, screen, Tray, Menu, nativeImage } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 
@@ -8,6 +9,61 @@ let tray;
 let isQuitting = false;
 let localServer;
 let mouseWorker = null;
+let gamepadWorker = null;
+let gamepadStatus = { ready: false, message: '가상 컨트롤러를 시작하는 중…' };
+let serverModule = null;
+
+function updateGamepadStatus(next) {
+  gamepadStatus = { ready: Boolean(next.ready), message: String(next.message || '') };
+  serverModule?.setGamepadStatus?.(gamepadStatus);
+}
+
+function startGamepadWorker() {
+  if (process.platform !== 'win32' || gamepadWorker) return;
+  const helperPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'gamepad-bridge', 'GamepadBridge.exe')
+    : path.join(__dirname, 'tools', 'GamepadBridge', 'bin', 'Release', 'net8.0', 'win-x64', 'publish', 'GamepadBridge.exe');
+  if (!fs.existsSync(helperPath)) {
+    updateGamepadStatus({ ready: false, message: '가상 컨트롤러 브리지를 찾을 수 없습니다. PC 프로그램을 다시 설치해 주세요.' });
+    return;
+  }
+  try {
+    gamepadWorker = spawn(helperPath, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdoutBuffer = '';
+    gamepadWorker.stdout.on('data', chunk => {
+      stdoutBuffer += chunk.toString('utf8');
+      const lines = stdoutBuffer.split(/\\r?\\n/);
+      stdoutBuffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const event = JSON.parse(line);
+          if (event.type === 'ready') updateGamepadStatus({ ready: true, message: event.message || 'Xbox 가상 컨트롤러 연결됨' });
+          else if (event.type === 'error') updateGamepadStatus({ ready: false, message: event.message || '가상 컨트롤러 초기화 실패' });
+          else if (event.type === 'input-error') console.warn('[NovaStream] gamepad input:', event.message);
+        } catch { console.warn('[NovaStream] gamepad bridge:', line); }
+      }
+    });
+    gamepadWorker.stderr.on('data', chunk => console.warn('[NovaStream] gamepad bridge stderr:', chunk.toString()));
+    gamepadWorker.on('error', error => {
+      updateGamepadStatus({ ready: false, message: '가상 컨트롤러 실행 실패: ' + error.message });
+      gamepadWorker = null;
+    });
+    gamepadWorker.on('exit', code => {
+      gamepadWorker = null;
+      if (!isQuitting) updateGamepadStatus({ ready: false, message: code === 0 ? '가상 컨트롤러 연결 종료' : '가상 컨트롤러 드라이버를 사용할 수 없습니다. PC 설정에서 상태를 확인하세요.' });
+    });
+  } catch (error) {
+    updateGamepadStatus({ ready: false, message: '가상 컨트롤러 실행 실패: ' + error.message });
+  }
+}
+
+function sendGamepadReport(report) {
+  if (!gamepadWorker || !gamepadWorker.stdin?.writable) return;
+  if (gamepadWorker.stdin.writableLength > 32768) return;
+  gamepadWorker.stdin.write(JSON.stringify(report) + '\\n');
+}
+
 
 function startMouseWorker() {
   if (process.platform !== 'win32' || mouseWorker) return;
@@ -35,6 +91,20 @@ while ($null -ne ($line = [Console]::ReadLine())) {
   mouseWorker = spawn('powershell.exe', ['-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',script], { windowsHide: true, stdio: ['pipe','ignore','ignore'] });
   mouseWorker.on('exit', () => { mouseWorker = null; });
 }
+
+ipcMain.handle('novastream:get-gamepad-status', () => gamepadStatus);
+
+ipcMain.on('novastream:gamepad-input', (_event, input) => {
+  if (!gamepadStatus.ready || !input || typeof input !== 'object') return;
+  const names = ['A','B','X','Y','LB','RB','Back','Start','LS','RS','Up','Down','Left','Right'];
+  const buttons = {};
+  for (const name of names) buttons[name] = Boolean(input.buttons?.[name]);
+  const axis = name => Math.max(-1, Math.min(1, Number(input[name]) || 0));
+  const trigger = name => Math.max(0, Math.min(1, Number(input[name]) || 0));
+  sendGamepadReport({ leftX: axis('leftX'), leftY: axis('leftY'), rightX: axis('rightX'), rightY: axis('rightY'), lt: trigger('lt'), rt: trigger('rt'), buttons });
+});
+
+ipcMain.on('novastream:gamepad-reset', () => sendGamepadReport({ type: 'reset' }));
 
 ipcMain.on('novastream:text-input', (_event, value) => {
   if (!mouseWorker || typeof value !== 'string') return;
@@ -181,8 +251,9 @@ app.whenReady().then(async () => {
   app.setAppUserModelId('com.novastream.desktop');
   startMouseWorker();
   try {
-    const { startServer } = require('./server/src/index.js');
-    localServer = await startServer(38472, '0.0.0.0');
+    serverModule = require('./server/src/index.js');
+    localServer = await serverModule.startServer(38472, '0.0.0.0');
+    startGamepadWorker();
     const port = localServer.address().port;
     if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true, openAsHidden: true });
 
@@ -219,6 +290,8 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => {
   isQuitting = true;
+  sendGamepadReport({ type: 'reset' });
+  if (gamepadWorker) { try { gamepadWorker.stdin.end(); } catch {} }
   if (localServer?.listening) localServer.close();
 });
 
