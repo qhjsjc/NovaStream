@@ -175,81 +175,143 @@ function updateStick(stick,event){
  knob.style.transform='translate('+(x*radius)+'px,'+(y*radius)+'px)';
  queuePadSend();
 }
-// Android WebView touch handling: track touch identifiers globally so fingers remain
-// captured even when they slide outside the original button/stick.
-const activePadTouches=new Map();
-function findTouch(list,id){for(const t of list)if(t.identifier===id)return t;return null;}
-document.addEventListener('touchmove',e=>{
- let handled=false;
- for(const t of e.changedTouches){const control=activePadTouches.get(t.identifier);if(control?.move){control.move(t);handled=true;}}
- if(handled)e.preventDefault();
-},{passive:false});
-function finishPadTouches(e){
- for(const t of e.changedTouches){const control=activePadTouches.get(t.identifier);if(control){activePadTouches.delete(t.identifier);control.end?.();}}
-}
-document.addEventListener('touchend',finishPadTouches,{passive:false});
-document.addEventListener('touchcancel',finishPadTouches,{passive:false});
+// Pointer Events unify Android multi-touch and desktop mouse input.
+// Pointer capture keeps each finger attached to its original control while sliding.
+const activePadPointers = new Map();
+const pressedButtonPointers = new Map();
 
-document.querySelectorAll('.stick-control').forEach(stick=>{
- stick.addEventListener('touchstart',e=>{
-  e.preventDefault();e.stopPropagation();
-  for(const t of e.changedTouches){
-   activePadTouches.set(t.identifier,{move:touch=>updateStick(stick,touch),end:()=>{
-    padState[stick.dataset.stick+'X']=0;padState[stick.dataset.stick+'Y']=0;
-    stick.querySelector('.stick-knob').style.transform='translate(0px,0px)';
+function capturePointer(element, event) {
+ try { element.setPointerCapture(event.pointerId); } catch {}
+}
+function releasePointer(event) {
+ const control = activePadPointers.get(event.pointerId);
+ if (!control) return;
+ activePadPointers.delete(event.pointerId);
+ control.end?.();
+}
+function setButtonPointer(button, pointerId, pressed) {
+ const name = button.dataset.padButton;
+ if (!name) return;
+ let ids = pressedButtonPointers.get(name);
+ if (!ids) { ids = new Set(); pressedButtonPointers.set(name, ids); }
+ if (pressed) ids.add(pointerId); else ids.delete(pointerId);
+ const down = ids.size > 0;
+ padState.buttons[name] = down;
+ button.classList.toggle('pressed', down);
+ if (!down) pressedButtonPointers.delete(name);
+ sendPadNow();
+}
+function setTriggerPointer(button, pointerId, pressed) {
+ const key = button.dataset.padTrigger;
+ if (!key) return;
+ const idsKey = 'trigger:' + key;
+ let ids = pressedButtonPointers.get(idsKey);
+ if (!ids) { ids = new Set(); pressedButtonPointers.set(idsKey, ids); }
+ if (pressed) ids.add(pointerId); else ids.delete(pointerId);
+ const down = ids.size > 0;
+ padState[key] = down ? 1 : 0;
+ button.classList.toggle('pressed', down);
+ if (!down) pressedButtonPointers.delete(idsKey);
+ sendPadNow();
+}
+
+document.querySelectorAll('.stick-control').forEach(stick => {
+ stick.addEventListener('pointerdown', event => {
+  if (!connected || gamepadOverlay.hidden) return;
+  event.preventDefault();
+  event.stopPropagation();
+  capturePointer(stick, event);
+  activePadPointers.set(event.pointerId, {
+   move: point => updateStick(stick, point),
+   end: () => {
+    padState[stick.dataset.stick + 'X'] = 0;
+    padState[stick.dataset.stick + 'Y'] = 0;
+    stick.querySelector('.stick-knob').style.transform = 'translate(0px,0px)';
     queuePadSend();
-   }});
-   updateStick(stick,t);
+   }
+  });
+  updateStick(stick, event);
+ });
+ stick.addEventListener('pointermove', event => {
+  if (activePadPointers.has(event.pointerId)) {
+   event.preventDefault();
+   updateStick(stick, event);
   }
- },{passive:false});
-});
-function setPadButton(button,pressed,immediate=true){
- const name=button.dataset.padButton;
- if(!name)return;
- padState.buttons[name]=pressed;button.classList.toggle('pressed',pressed);
- if(immediate)sendPadNow();else queuePadSend();
-}
-document.querySelectorAll('[data-pad-button]').forEach(button=>{
- button.addEventListener('touchstart',e=>{
-  e.preventDefault();e.stopPropagation();
-  for(const t of e.changedTouches){
-   setPadButton(button,true,true);
-   activePadTouches.set(t.identifier,{end:()=>setPadButton(button,false,true)});
-  }
- },{passive:false});
-});
-document.querySelectorAll('[data-pad-trigger]').forEach(button=>{
- const key=button.dataset.padTrigger;
- button.addEventListener('touchstart',e=>{
-  e.preventDefault();e.stopPropagation();
-  for(const t of e.changedTouches){
-   padState[key]=1;button.classList.add('pressed');sendPadNow();
-   activePadTouches.set(t.identifier,{end:()=>{padState[key]=0;button.classList.remove('pressed');sendPadNow();}});
-  }
- },{passive:false});
+ });
+ stick.addEventListener('pointerup', releasePointer);
+ stick.addEventListener('pointercancel', releasePointer);
+ stick.addEventListener('lostpointercapture', releasePointer);
 });
 
-// Desktop fallback for browsers without touchscreen events.
-if(!('ontouchstart' in window)){
- document.querySelectorAll('.stick-control').forEach(stick=>{
-  let activePointer=null;
-  stick.addEventListener('pointerdown',e=>{e.preventDefault();activePointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(stick,e);});
-  stick.addEventListener('pointermove',e=>{if(activePointer===e.pointerId)updateStick(stick,e);});
-  const release=e=>{if(activePointer!==e.pointerId)return;activePointer=null;padState[stick.dataset.stick+'X']=0;padState[stick.dataset.stick+'Y']=0;stick.querySelector('.stick-knob').style.transform='translate(0px,0px)';queuePadSend();};
-  stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+document.querySelectorAll('[data-pad-button]').forEach(button => {
+ button.addEventListener('pointerdown', event => {
+  if (!connected || gamepadOverlay.hidden) return;
+  event.preventDefault();
+  event.stopPropagation();
+  capturePointer(button, event);
+  activePadPointers.set(event.pointerId, {
+   end: () => setButtonPointer(button, event.pointerId, false)
+  });
+  setButtonPointer(button, event.pointerId, true);
  });
- document.querySelectorAll('[data-pad-button]').forEach(button=>{
-  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setPadButton(button,true,true);});
-  const release=()=>setPadButton(button,false,true);
-  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);
+ button.addEventListener('pointerup', releasePointer);
+ button.addEventListener('pointercancel', releasePointer);
+ button.addEventListener('lostpointercapture', releasePointer);
+});
+
+document.querySelectorAll('[data-pad-trigger]').forEach(button => {
+ button.addEventListener('pointerdown', event => {
+  if (!connected || gamepadOverlay.hidden) return;
+  event.preventDefault();
+  event.stopPropagation();
+  capturePointer(button, event);
+  activePadPointers.set(event.pointerId, {
+   end: () => setTriggerPointer(button, event.pointerId, false)
+  });
+  setTriggerPointer(button, event.pointerId, true);
  });
- document.querySelectorAll('[data-pad-trigger]').forEach(button=>{
-  const key=button.dataset.padTrigger;
-  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);padState[key]=1;button.classList.add('pressed');sendPadNow();});
-  const release=()=>{padState[key]=0;button.classList.remove('pressed');sendPadNow();};
-  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);
- });
+ button.addEventListener('pointerup', releasePointer);
+ button.addEventListener('pointercancel', releasePointer);
+ button.addEventListener('lostpointercapture', releasePointer);
+});
+
+function toggleController(event) {
+ event.preventDefault();
+ event.stopPropagation();
+ if (!connected) {
+  showGamepadStatus('먼저 PC 화면에 연결해 주세요.');
+  return;
+ }
+ const open = gamepadOverlay.hidden;
+ $('streamSettings').hidden = true;
+ $('keyboardBar').hidden = true;
+ gamepadOverlay.hidden = !open;
+ $('controllerToggle').setAttribute('aria-pressed', String(open));
+ cursor.style.display = open ? 'none' : 'block';
+ if (!open) resetPadState(true);
 }
+$('controllerToggle').addEventListener('pointerup', toggleController);
+$('controllerToggle').addEventListener('keydown', event => {
+ if (event.key === 'Enter' || event.key === ' ') toggleController(event);
+});
+$('settingsToggle').addEventListener('pointerup', event => {
+ event.preventDefault();
+ event.stopPropagation();
+ $('streamSettings').hidden = !$('streamSettings').hidden;
+ if (!$('streamSettings').hidden) {
+  gamepadOverlay.hidden = true;
+  $('controllerToggle').setAttribute('aria-pressed', 'false');
+  resetPadState(true);
+  cursor.style.display = 'block';
+ }
+});
+$('settingsToggle').addEventListener('keydown', event => {
+ if (event.key === 'Enter' || event.key === ' ') {
+  event.preventDefault();
+  $('settingsToggle').dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+ }
+});
+
 $('applySettings').addEventListener('click',()=>{
  const settings={resolution:Number($('qualityResolution').value),fps:Number($('qualityFps').value),bitrateMbps:Number($('qualityBitrate').value)};
  if(!socket||socket.readyState!==WebSocket.OPEN){$('settingsStatus').textContent='PC 연결이 필요합니다.';return;}
