@@ -11,7 +11,7 @@
 
 /* Virtual Xbox 360 controller overlay */
 #controllerToggle{position:absolute;z-index:16;right:120px;bottom:16px;width:44px;height:44px;border-radius:50%;background:#15233dcc;border:1px solid #7188aa55;font-size:19px}
-#gamepadOverlay{position:absolute;inset:0;z-index:14;pointer-events:none;background:linear-gradient(180deg,#02050b22,#02050b11 45%,#02050b66)}
+#gamepadOverlay{position:absolute;inset:0;z-index:14;pointer-events:auto;touch-action:none;background:linear-gradient(180deg,#02050b22,#02050b11 45%,#02050b66)}
 #gamepadOverlay[hidden]{display:none}
 #gamepadOverlay button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;display:grid;place-items:center;color:#f7f9ff;font-weight:900;text-shadow:0 1px 2px #000;background:linear-gradient(145deg,#35435dE8,#17243be8);border:1px solid #9db5db66;box-shadow:0 5px 16px #0008,inset 0 1px 1px #ffffff22}
 #gamepadOverlay button.pressed{background:linear-gradient(145deg,#4d9bff,#205acb);transform:scale(.94);box-shadow:0 0 18px #4c91ff88}
@@ -38,3 +38,7 @@
 #latencyBadge{position:absolute;z-index:7;left:50%;top:12px;transform:translateX(-50%);padding:5px 9px;border-radius:15px;background:#07101dcc;color:#d8e7ff;font-size:10px;pointer-events:none}
 @media(max-height:520px){.pad-left,.pad-right{height:58%;bottom:4%}.stick-control{width:clamp(88px,15vw,140px);height:clamp(88px,15vw,140px)}.dpad{width:100px;height:100px}.face-buttons{width:112px;height:112px}}
 @media(max-width:700px){#controllerToggle{right:120px;bottom:12px}#settingsToggle{right:68px;bottom:12px}#keyboardToggle{right:12px;bottom:12px}#exit{left:12px;bottom:12px}}
+
+/* Reliable touch hit-testing in Android WebView */
+#controllerToggle,#settingsToggle,#keyboardToggle,#exit{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+#gamepadOverlay button,.stick-control{touch-action:none;}
