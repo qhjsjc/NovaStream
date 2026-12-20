@@ -139,7 +139,10 @@ function sendMouse(data){signal('mouse-input',data);}
 let cx=.5,cy=.5,gesture=null,lastTap=null;
 function paint(){const r=surface.getBoundingClientRect();cursor.style.left=(cx*r.width)+'px';cursor.style.top=(cy*r.height)+'px';}
 function center(t){let x=0,y=0;for(const p of t){x+=p.clientX;y+=p.clientY;}return{x:x/t.length,y:y/t.length};}
-function isPadTouch(e){return !$('gamepadOverlay').hidden;}
+function isPadTouch(e){
+ if(!$('gamepadOverlay').hidden)return true;
+ return Boolean(e.target.closest('#controllerToggle,#settingsToggle,#keyboardToggle,#exit,#keyboardBar,#streamSettings'));
+}
 surface.addEventListener('touchstart',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();const p=center(e.touches);gesture={count:e.touches.length,x:p.x,y:p.y,moved:false,started:Date.now(),tapX:p.x,tapY:p.y};},{passive:false});
 surface.addEventListener('touchmove',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();if(!gesture||!e.touches.length)return;const p=center(e.touches),n=e.touches.length,dx=p.x-gesture.x,dy=p.y-gesture.y;if(n!==gesture.count){gesture.count=n;gesture.x=p.x;gesture.y=p.y;return;}if(Math.abs(dx)+Math.abs(dy)>3)gesture.moved=true;if(n===1){const r=surface.getBoundingClientRect();cx=Math.max(0,Math.min(1,cx+dx/Math.max(1,r.width)));cy=Math.max(0,Math.min(1,cy+dy/Math.max(1,r.height)));paint();sendMouse({action:'move',x:cx,y:cy});}else if(n>=2&&Math.abs(dy)>1)sendMouse({action:'scroll',delta:Math.round(-dy*4)});gesture.x=p.x;gesture.y=p.y;},{passive:false});
 surface.addEventListener('touchend',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();if(!gesture||e.touches.length)return;const g=gesture;gesture=null;if(g.moved||Date.now()-g.started>450)return;if(g.count>=2){lastTap=null;sendMouse({action:'left-click',x:cx,y:cy});return;}const now=Date.now();if(lastTap&&now-lastTap.time<360&&Math.hypot(g.tapX-lastTap.x,g.tapY-lastTap.y)<48){sendMouse({action:'right-click',x:cx,y:cy});lastTap=null;}else lastTap={time:now,x:g.tapX,y:g.tapY};},{passive:false});
