@@ -290,10 +290,12 @@ function toggleController(event) {
  cursor.style.display = open ? 'none' : 'block';
  if (!open) resetPadState(true);
 }
+$('controllerToggle').addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); });
 $('controllerToggle').addEventListener('pointerup', toggleController);
 $('controllerToggle').addEventListener('keydown', event => {
  if (event.key === 'Enter' || event.key === ' ') toggleController(event);
 });
+$('settingsToggle').addEventListener('pointerdown', event => { event.preventDefault(); event.stopPropagation(); });
 $('settingsToggle').addEventListener('pointerup', event => {
  event.preventDefault();
  event.stopPropagation();
