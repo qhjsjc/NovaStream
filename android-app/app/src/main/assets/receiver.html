@@ -1,5 +1,12 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#05080e"><title>NovaStream</title><link rel="stylesheet" href="style.css"></head>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#05080e">
+<title>NovaStream</title>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
 <main id="app">
   <section id="connectPanel">
@@ -11,13 +18,63 @@
     <div class="sub">처음 연결할 때는 PC NovaStream이 실행 중이어야 합니다.<br>다음부터는 저장된 PC를 자동으로 깨우고 연결합니다.</div>
   </section>
   <section id="displaySurface">
-    <video id="screen" autoplay playsinline></video>
+    <video id="screen" autoplay playsinline muted></video>
     <div id="remoteCursor"></div>
     <div id="displayHint">PC 화면을 연결하는 중…</div>
     <div id="connectionToast">NovaStream 연결됨</div>
+    <div id="latencyBadge">지연 측정 중…</div>
     <div id="keyboardBar" hidden><input id="remoteText" type="text" autocomplete="off" placeholder="PC에 입력할 내용"><button id="sendText">전송</button><button id="closeKeyboard">닫기</button></div>
-    <button id="settingsToggle" aria-label="스트리밍 설정">⚙</button>\n    <button id="keyboardToggle" aria-label="키보드 열기">⌨</button>
-    <button id="exit" aria-label="연결 종료">×</button>\n    <section id="streamSettings" hidden><header>스트리밍 성능 설정</header><label>해상도<select id="qualityResolution"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label><label>프레임 속도<select id="qualityFps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label><label>비트레이트<select id="qualityBitrate"><option value="10">10 Mbps</option><option value="20" selected>20 Mbps</option><option value="35">35 Mbps</option><option value="50">50 Mbps</option><option value="70">70 Mbps</option></select></label><button id="applySettings">PC에 적용</button><p id="settingsStatus">설정을 변경하면 PC에 전달됩니다.</p></section>
+    <button id="controllerToggle" aria-label="가상 Xbox 컨트롤러">🎮</button>
+    <button id="settingsToggle" aria-label="스트리밍 설정">⚙</button>
+    <button id="keyboardToggle" aria-label="키보드 열기">⌨</button>
+    <button id="exit" aria-label="연결 종료">×</button>
+    <section id="streamSettings" hidden>
+      <header>스트리밍 성능 설정</header>
+      <label>해상도<select id="qualityResolution"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select></label>
+      <label>프레임 속도<select id="qualityFps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
+      <label>비트레이트<select id="qualityBitrate"><option value="10">10 Mbps</option><option value="20" selected>20 Mbps</option><option value="35">35 Mbps</option><option value="50">50 Mbps</option><option value="70">70 Mbps</option></select></label>
+      <button id="applySettings">PC에 적용</button>
+      <p id="settingsStatus">설정을 변경하면 PC에 전달됩니다.</p>
+    </section>
+    <section id="gamepadOverlay" hidden aria-label="Xbox 가상 컨트롤러">
+      <div class="pad-top">
+        <button class="pad-shoulder" data-pad-button="LB">LB</button>
+        <button class="pad-trigger" data-pad-trigger="lt">LT</button>
+        <button class="pad-center" data-pad-button="Back">VIEW</button>
+        <button class="pad-center" data-pad-button="Start">MENU</button>
+        <button class="pad-trigger" data-pad-trigger="rt">RT</button>
+        <button class="pad-shoulder" data-pad-button="RB">RB</button>
+      </div>
+      <div class="pad-left">
+        <div class="stick-control" data-stick="left">
+          <div class="stick-base"><div class="stick-knob"></div></div>
+          <span>LEFT STICK</span>
+        </div>
+        <div class="dpad">
+          <button data-pad-button="Up" class="dpad-up">▲</button>
+          <button data-pad-button="Left" class="dpad-left">◀</button>
+          <button data-pad-button="Right" class="dpad-right">▶</button>
+          <button data-pad-button="Down" class="dpad-down">▼</button>
+        </div>
+        <button class="stick-click" data-pad-button="LS">L3</button>
+      </div>
+      <div class="pad-right">
+        <div class="face-buttons">
+          <button data-pad-button="Y" class="face-y">Y</button>
+          <button data-pad-button="X" class="face-x">X</button>
+          <button data-pad-button="B" class="face-b">B</button>
+          <button data-pad-button="A" class="face-a">A</button>
+        </div>
+        <div class="stick-control" data-stick="right">
+          <div class="stick-base"><div class="stick-knob"></div></div>
+          <span>RIGHT STICK</span>
+        </div>
+        <button class="stick-click" data-pad-button="RS">R3</button>
+      </div>
+      <div id="gamepadStatus">Xbox 컨트롤러 상태 확인 중…</div>
+    </section>
   </section>
 </main>
-<script src="receiver.js"></script></body></html>
+<script src="receiver.js"></script>
+</body>
+</html>
