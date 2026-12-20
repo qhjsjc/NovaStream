@@ -49,6 +49,15 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NovaStream"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "tools/GamepadBridge/publish",
+        "to": "gamepad-bridge",
+        "filter": [
+          "GamepadBridge.exe"
+        ]
+      }
+    ]
   }
 }
