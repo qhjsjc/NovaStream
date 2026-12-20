@@ -12,16 +12,20 @@ loadKnown();
 function signal(type,data){if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type,data}));}
 function freshPadState(){return{leftX:0,leftY:0,rightX:0,rightY:0,lt:0,rt:0,buttons:{A:false,B:false,X:false,Y:false,LB:false,RB:false,Back:false,Start:false,LS:false,RS:false,Up:false,Down:false,Left:false,Right:false}};}
 let padState=freshPadState(),padSendFrame=0,lastPadPayload='';
+function sendPadNow(){
+ if(padSendFrame){cancelAnimationFrame(padSendFrame);padSendFrame=0;}
+ if(!connected||!socket||socket.readyState!==WebSocket.OPEN)return;
+ if(socket.bufferedAmount>32768)return;
+ const payload=JSON.stringify(padState);
+ if(payload===lastPadPayload)return;
+ lastPadPayload=payload;
+ signal('gamepad-input',padState);
+}
 function queuePadSend(){
  if(padSendFrame)return;
  padSendFrame=requestAnimationFrame(()=>{
   padSendFrame=0;
-  if(!connected||!socket||socket.readyState!==WebSocket.OPEN)return;
-  if(socket.bufferedAmount>16384)return;
-  const payload=JSON.stringify(padState);
-  if(payload===lastPadPayload)return;
-  lastPadPayload=payload;
-  signal('gamepad-input',padState);
+  sendPadNow();
  });
 }
 function resetPadState(send=true){
@@ -135,24 +139,27 @@ function sendMouse(data){signal('mouse-input',data);}
 let cx=.5,cy=.5,gesture=null,lastTap=null;
 function paint(){const r=surface.getBoundingClientRect();cursor.style.left=(cx*r.width)+'px';cursor.style.top=(cy*r.height)+'px';}
 function center(t){let x=0,y=0;for(const p of t){x+=p.clientX;y+=p.clientY;}return{x:x/t.length,y:y/t.length};}
-function isPadTouch(e){return !$('gamepadOverlay').hidden&&e.target.closest('#gamepadOverlay');}
+function isPadTouch(e){return !$('gamepadOverlay').hidden;}
 surface.addEventListener('touchstart',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();const p=center(e.touches);gesture={count:e.touches.length,x:p.x,y:p.y,moved:false,started:Date.now(),tapX:p.x,tapY:p.y};},{passive:false});
 surface.addEventListener('touchmove',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();if(!gesture||!e.touches.length)return;const p=center(e.touches),n=e.touches.length,dx=p.x-gesture.x,dy=p.y-gesture.y;if(n!==gesture.count){gesture.count=n;gesture.x=p.x;gesture.y=p.y;return;}if(Math.abs(dx)+Math.abs(dy)>3)gesture.moved=true;if(n===1){const r=surface.getBoundingClientRect();cx=Math.max(0,Math.min(1,cx+dx/Math.max(1,r.width)));cy=Math.max(0,Math.min(1,cy+dy/Math.max(1,r.height)));paint();sendMouse({action:'move',x:cx,y:cy});}else if(n>=2&&Math.abs(dy)>1)sendMouse({action:'scroll',delta:Math.round(-dy*4)});gesture.x=p.x;gesture.y=p.y;},{passive:false});
 surface.addEventListener('touchend',e=>{if(!connected||isPadTouch(e))return;e.preventDefault();if(!gesture||e.touches.length)return;const g=gesture;gesture=null;if(g.moved||Date.now()-g.started>450)return;if(g.count>=2){lastTap=null;sendMouse({action:'left-click',x:cx,y:cy});return;}const now=Date.now();if(lastTap&&now-lastTap.time<360&&Math.hypot(g.tapX-lastTap.x,g.tapY-lastTap.y)<48){sendMouse({action:'right-click',x:cx,y:cy});lastTap=null;}else lastTap={time:now,x:g.tapX,y:g.tapY};},{passive:false});
 surface.addEventListener('touchcancel',()=>gesture=null);window.addEventListener('resize',paint);video.addEventListener('loadedmetadata',paint);
 
 const gamepadOverlay=$('gamepadOverlay');
-$('controllerToggle').addEventListener('click',()=>{
- if(!connected)return;
+$('controllerToggle').addEventListener('click',e=>{
+ e.preventDefault();e.stopPropagation();
+ if(!connected){showGamepadStatus('먼저 PC 화면에 연결해 주세요.');return;}
  const open=gamepadOverlay.hidden;
  $('streamSettings').hidden=true;$('keyboardBar').hidden=true;
  gamepadOverlay.hidden=!open;
+ $('controllerToggle').setAttribute('aria-pressed',String(open));
  cursor.style.display=open?'none':'block';
  if(!open)resetPadState(true);
 });
-$('settingsToggle').addEventListener('click',()=>{
+$('settingsToggle').addEventListener('click',e=>{
+ e.preventDefault();e.stopPropagation();
  $('streamSettings').hidden=!$('streamSettings').hidden;
- if(!$('streamSettings').hidden){gamepadOverlay.hidden=true;resetPadState(true);cursor.style.display='block';}
+ if(!$('streamSettings').hidden){gamepadOverlay.hidden=true;$('controllerToggle').setAttribute('aria-pressed','false');resetPadState(true);cursor.style.display='block';}
 });
 function updateStick(stick,event){
  const name=stick.dataset.stick,base=stick.querySelector('.stick-base'),knob=stick.querySelector('.stick-knob'),r=base.getBoundingClientRect();
@@ -165,29 +172,81 @@ function updateStick(stick,event){
  knob.style.transform='translate('+(x*radius)+'px,'+(y*radius)+'px)';
  queuePadSend();
 }
+// Android WebView touch handling: track touch identifiers globally so fingers remain
+// captured even when they slide outside the original button/stick.
+const activePadTouches=new Map();
+function findTouch(list,id){for(const t of list)if(t.identifier===id)return t;return null;}
+document.addEventListener('touchmove',e=>{
+ let handled=false;
+ for(const t of e.changedTouches){const control=activePadTouches.get(t.identifier);if(control?.move){control.move(t);handled=true;}}
+ if(handled)e.preventDefault();
+},{passive:false});
+function finishPadTouches(e){
+ for(const t of e.changedTouches){const control=activePadTouches.get(t.identifier);if(control){activePadTouches.delete(t.identifier);control.end?.();}}
+}
+document.addEventListener('touchend',finishPadTouches,{passive:false});
+document.addEventListener('touchcancel',finishPadTouches,{passive:false});
+
 document.querySelectorAll('.stick-control').forEach(stick=>{
- let activePointer=null;
- stick.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();activePointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(stick,e);});
- stick.addEventListener('pointermove',e=>{if(activePointer!==e.pointerId)return;e.preventDefault();e.stopPropagation();updateStick(stick,e);});
- const release=e=>{if(activePointer!==e.pointerId)return;activePointer=null;padState[stick.dataset.stick+'X']=0;padState[stick.dataset.stick+'Y']=0;stick.querySelector('.stick-knob').style.transform='translate(0px,0px)';queuePadSend();};
- stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
+ stick.addEventListener('touchstart',e=>{
+  e.preventDefault();e.stopPropagation();
+  for(const t of e.changedTouches){
+   activePadTouches.set(t.identifier,{move:touch=>updateStick(stick,touch),end:()=>{
+    padState[stick.dataset.stick+'X']=0;padState[stick.dataset.stick+'Y']=0;
+    stick.querySelector('.stick-knob').style.transform='translate(0px,0px)';
+    queuePadSend();
+   }});
+   updateStick(stick,t);
+  }
+ },{passive:false});
 });
-function setPadButton(button,pressed){
+function setPadButton(button,pressed,immediate=true){
  const name=button.dataset.padButton;
  if(!name)return;
- padState.buttons[name]=pressed;button.classList.toggle('pressed',pressed);queuePadSend();
+ padState.buttons[name]=pressed;button.classList.toggle('pressed',pressed);
+ if(immediate)sendPadNow();else queuePadSend();
 }
 document.querySelectorAll('[data-pad-button]').forEach(button=>{
- button.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();button.setPointerCapture(e.pointerId);setPadButton(button,true);});
- const release=e=>{e.preventDefault();e.stopPropagation();setPadButton(button,false);};
- button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',e=>setPadButton(button,false));
+ button.addEventListener('touchstart',e=>{
+  e.preventDefault();e.stopPropagation();
+  for(const t of e.changedTouches){
+   setPadButton(button,true,true);
+   activePadTouches.set(t.identifier,{end:()=>setPadButton(button,false,true)});
+  }
+ },{passive:false});
 });
 document.querySelectorAll('[data-pad-trigger]').forEach(button=>{
  const key=button.dataset.padTrigger;
- button.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();button.setPointerCapture(e.pointerId);padState[key]=1;button.classList.add('pressed');queuePadSend();});
- const release=e=>{e.preventDefault();e.stopPropagation();padState[key]=0;button.classList.remove('pressed');queuePadSend();};
- button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+ button.addEventListener('touchstart',e=>{
+  e.preventDefault();e.stopPropagation();
+  for(const t of e.changedTouches){
+   padState[key]=1;button.classList.add('pressed');sendPadNow();
+   activePadTouches.set(t.identifier,{end:()=>{padState[key]=0;button.classList.remove('pressed');sendPadNow();}});
+  }
+ },{passive:false});
 });
+
+// Desktop fallback for browsers without touchscreen events.
+if(!('ontouchstart' in window)){
+ document.querySelectorAll('.stick-control').forEach(stick=>{
+  let activePointer=null;
+  stick.addEventListener('pointerdown',e=>{e.preventDefault();activePointer=e.pointerId;stick.setPointerCapture(e.pointerId);updateStick(stick,e);});
+  stick.addEventListener('pointermove',e=>{if(activePointer===e.pointerId)updateStick(stick,e);});
+  const release=e=>{if(activePointer!==e.pointerId)return;activePointer=null;padState[stick.dataset.stick+'X']=0;padState[stick.dataset.stick+'Y']=0;stick.querySelector('.stick-knob').style.transform='translate(0px,0px)';queuePadSend();};
+  stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+ });
+ document.querySelectorAll('[data-pad-button]').forEach(button=>{
+  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);setPadButton(button,true,true);});
+  const release=()=>setPadButton(button,false,true);
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);
+ });
+ document.querySelectorAll('[data-pad-trigger]').forEach(button=>{
+  const key=button.dataset.padTrigger;
+  button.addEventListener('pointerdown',e=>{e.preventDefault();button.setPointerCapture(e.pointerId);padState[key]=1;button.classList.add('pressed');sendPadNow();});
+  const release=()=>{padState[key]=0;button.classList.remove('pressed');sendPadNow();};
+  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);
+ });
+}
 $('applySettings').addEventListener('click',()=>{
  const settings={resolution:Number($('qualityResolution').value),fps:Number($('qualityFps').value),bitrateMbps:Number($('qualityBitrate').value)};
  if(!socket||socket.readyState!==WebSocket.OPEN){$('settingsStatus').textContent='PC 연결이 필요합니다.';return;}
