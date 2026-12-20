@@ -177,11 +177,16 @@ async function startPairing() {
         }
       } else if (message.type === 'remote-settings' && message.data) {
         await applyRemoteSettings(message.data);
+      } else if (message.type === 'gamepad-input' && message.data) {
+        window.novaCapture?.sendGamepadInput?.(message.data);
+      } else if (message.type === 'gamepad-reset') {
+        window.novaCapture?.resetGamepad?.();
       } else if (message.type === 'mouse-input' && message.data) {
         window.novaCapture?.sendMouseInput?.(message.data);
       } else if (message.type === 'remote-text' && typeof message.data === 'string') {
         window.novaCapture?.sendTextInput?.(message.data);
       } else if (message.type === 'peer-left') {
+        window.novaCapture?.resetGamepad?.();
         remoteJoined = false;
         setStatus('태블릿 연결이 끊겼습니다. 페어링은 계속 대기합니다.');
       } else if (message.type === 'error') {
@@ -386,6 +391,17 @@ $('share').addEventListener('click', startScreenSharing);
 $('stop').addEventListener('click', () => {
   stopPairing().catch((error) => showStartupError(error.message || String(error)));
 });
+
+async function refreshGamepadStatus() {
+  try {
+    const response = await fetch('/api/gamepad-status', { cache: 'no-store' });
+    const result = await response.json();
+    const element = $('gamepadStatus');
+    if (element) { element.textContent = result.message || (result.ready ? 'Xbox 컨트롤러 연결됨' : 'Xbox 컨트롤러 준비 안 됨'); element.className = result.ready ? 'status' : 'status error'; }
+  } catch { setText('gamepadStatus', '가상 컨트롤러 상태를 확인할 수 없습니다.'); }
+}
+refreshGamepadStatus();
+setInterval(refreshGamepadStatus, 2500);
 
 fetch('/api/info', { cache: 'no-store' })
   .then((response) => {
